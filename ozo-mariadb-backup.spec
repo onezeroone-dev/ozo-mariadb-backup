@@ -1,5 +1,5 @@
 Name:      ozo-mariadb-backup
-Version:   1.0.1
+Version:   1.0.2
 Release:   1%{?dist}
 Summary:   Creates a dump of all MariaDB databases and performs history maintenance.
 BuildArch: noarch
