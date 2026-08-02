@@ -1,6 +1,6 @@
 #!/bin/bash
 # Script Name: ozo-mariadb-backup.sh
-# Version    : 1.0.1
+# Version    : 1.0.2
 # Description: Creates a dump of all MariaDB databases and performs history maintenance.
 # Usage      : /usr/sbin/ozo-mariadb-backup.sh
 # Author     : Andy Lievertz <alievertz@onezeroone.dev>
@@ -38,11 +38,8 @@ function ozo-mariadb-dump-create-output-dir {
     if [[ ! -d "${MARIADB_DUMP_DIR}" ]]
     then
         # Directory does not exist; attempt to create
-        if mkdir -p "${MARIADB_DUMP_DIR}"
+        if ! mkdir -p "${MARIADB_DUMP_DIR}"
         then
-            # Success
-        else
-            # Failure
             RETURN=1
         fi
     fi
