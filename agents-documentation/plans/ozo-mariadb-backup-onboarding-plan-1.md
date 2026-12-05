@@ -1,7 +1,8 @@
 # OZO MariaDB Backup: onboarding plan (variant 1)
 
-Author: Linny (Senior Server Engineer), 2026-12-04. Status: draft, awaiting the
-human's approval.
+Author: Linny (Senior Server Engineer), 2026-12-04. Amended by the consultant
+on 2026-12-04, at the human's request, to add DeBrA to the M2 review (section
+2.5). Status: draft, awaiting the human's approval.
 
 Scope: get the team from "never seen it" to "understood, reviewed, documented
 and tested". This plan does not fix bugs; fixes follow in their own plan once
@@ -21,7 +22,10 @@ Done in a first pass on 2026-12-04; results in `../KNOWLEDGE.md`.
    documentation to settle privileges, character set and authentication.
 4. Ask the human the open questions in `../STATUS.md`.
 
-## 2. Initial code review (M2), by Linny
+## 2. Initial code review (M2), by Linny and DeBrA
+
+Linny leads on the script, packaging and host; DeBrA reviews everything that
+touches the database (section 2.5).
 
 ### 2.1 Method
 
@@ -82,6 +86,37 @@ option file vs `unix_socket`), dump file permissions, the least-privilege
 `GRANT`, and that the config is `source`d as root. His findings feed the fix
 plan's priority order.
 
+### 2.5 Database review, for DeBrA
+
+DeBrA (database systems administrator) joined the team on 2026-12-04. This
+project is a database backup tool, and several of the preliminary findings
+are in her field rather than Linny's, so she should take part in the M2
+review alongside Linny and PaulBlart. Linny owns the host and the package;
+she owns what the script does to and with the database. Ask her to review:
+
+- **Credentials, from the database side:** the stored password in a
+  world-readable config and on the command line; whether an option file
+  readable only by root, or `unix_socket` authentication as root, should
+  replace it; and the least-privilege `GRANT` for the backup account (the
+  minimum `mariadb-dump` needs, including for routines, triggers, events and
+  views). PaulBlart covers the threat; she covers what MariaDB supports.
+- **Failure handling:** a failed dump is reported as success and partial
+  files are left behind. She should confirm how `mariadb-dump` reports
+  errors and what a correct success check looks like (exit codes through the
+  compression pipe, and the "Dump completed" trailer).
+- **Dump correctness:** consistency (`--single-transaction` for InnoDB, and
+  what happens to non-transactional tables), character set (`utf8` versus
+  `utf8mb4`), and whether routines, triggers, events and views are included.
+- **Restore testing:** today there is none. She should design the restore
+  test in section 4.3 (what to load, how to compare: `CHECKSUM TABLE`, row
+  counts, routine definitions) and the documented restore procedure in
+  section 3.
+- **Method:** when logical dumps are right, and when `mariadb-backup`
+  (physical, hot) suits larger servers better.
+
+Her findings go into the same review, grouped **must fix**, **should fix**
+and **consider**.
+
 ## 3. Comments and documentation pass with Commela (M3)
 
 After M2.
@@ -134,6 +169,7 @@ Once the suite is meant to be complete, Contesta runs and audits it.
 
 ## Teammates
 
+- **DeBrA**: section 2.5, database-side review, and the restore test design.
 - **PaulBlart**: section 2.4, credentials and file modes.
 - **Commela**: section 3.
 - **Lawra**: licence tag and credits.

@@ -21,7 +21,9 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` pending · `[-]` dropped
 - [ ] **M2: Initial code review**: Linny reviews script, spec, cron, config and
   build script (shellcheck, rpmlint, error handling, restore path, scheduling,
   logging), grouped must fix / should fix / consider; PaulBlart reviews
-  credential handling. Plan section 2.
+  credential handling; DeBrA reviews the database side (credentials and
+  grants, dump failure handling and correctness, restore testing). Plan
+  section 2.
 - [ ] **M3: Comments and documentation pass with Commela**: comments and README
   reviewed, restore procedure documented, README credits added. Plan section 3.
 - [ ] **M4: Automated test suite**: missing today, so CRITICAL. Bats unit tests
@@ -40,4 +42,4 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` pending · `[-]` dropped
 
 | Plan file | Status | Notes |
 |---|---|---|
-| `plans/ozo-mariadb-backup-onboarding-plan-1.md` | Draft | Written by Linny 2026-12-04; awaiting the human's approval. |
+| `plans/ozo-mariadb-backup-onboarding-plan-1.md` | Draft | Written by Linny 2026-12-04; DeBrA added to M2 by the consultant the same day; awaiting the human's approval. |
