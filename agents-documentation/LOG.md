@@ -1,0 +1,11 @@
+# Session log
+
+Newest first. Use 3–6 lines per session.
+
+## 2026-12-04
+
+- Agents: consultant, Linny
+- Onboarding: Linny read the whole repo (script, spec, cron file, config, build script, README, changelog) and the matching spec in `ozo-rpmbuild`.
+- Created `agents-documentation/` and the onboarding plan `plans/ozo-mariadb-backup-onboarding-plan-1.md`; added the agent-documentation block to the repo-root `CLAUDE.md`.
+- Found, by reading only, credential exposure (0644 config, password in argv, world-readable dumps), failed dumps reported as success, config overwritten on upgrade, and no test suite. No code changed.
+- Left at: plan awaiting the human's approval; lint/test environment not yet chosen.
