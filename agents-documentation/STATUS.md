@@ -46,3 +46,4 @@ where these run.
 - Should the script authenticate as root over the Unix socket (no stored
   password at all), or keep a dedicated `mysql-backup` user with an option file?
 - MariaDB only, or MySQL too? The service check is hard-coded to `mariadb`.
+- **Linux lab VM (forthcoming):** the human plans to set up a Hyper-V VM running Linny's recommended distribution, as a place to build, lint and test Linux work, much like the Windows lab VMs. Before relying on it, check with the human whether it's available. (Noted 2026-12-04.)

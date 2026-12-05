@@ -27,6 +27,14 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` pending · `[-]` dropped
 - [ ] **M4: Automated test suite**: missing today, so CRITICAL. Bats unit tests
   with stubs, `shellcheck`, RPM install/upgrade/remove test, and a real
   dump-and-restore test. Plan section 4.
+- [ ] **M5: First development cycle (probably on `development`)**: fix the
+  credential exposure first. The config holding `MARIADB_DUMP_PASS` is
+  installed 0644, the password is passed as `-p...` on the command line where
+  `ps` shows it, and dumps are probably world-readable (no `umask 077`). Also
+  make the config `%config(noreplace)` so upgrades stop overwriting it. On any
+  live server, `chmod 600 /etc/ozo-mariadb-backup.conf` is a stopgap until the
+  release. Asked for by the human 2026-12-04. Details: KNOWLEDGE.md and plan
+  section 2.
 
 ## Plan variants
 
