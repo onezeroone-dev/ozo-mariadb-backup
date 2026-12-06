@@ -44,3 +44,6 @@ list, so keep it accurate and don't remove past contributors.
 - Linny: Senior Server Engineer; onboarding plan, code review, test suite and 1.1.0 fixes
 - DeBrA: database review and restore-test design
 - PaulBlart: security review
+- Lawra: licensing review (2026-12-06)
+- Commela: comments, README, SECURITY.md and credits (2026-12-06)
+- Contesta: test audit (2026-12-06)
