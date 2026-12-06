@@ -45,3 +45,26 @@ supersedes the old one, and note that in the old entry.
   operators see, and the human hasn't approved that.
 - **Revisit if:** The human prefers any alternative; each one is a small change.
 - **Confirmed:** The human reviewed and approved these choices on 2026-12-06.
+
+## D4: Linny's compatibility calls in the 1.1.0 fixes (2026-12-06)
+
+- **Decision (Linny, under D2's best judgement):**
+  - `--events` is passed only when the account has global `EVENT`; without
+    it `mariadb-dump` fails every dump (verified), so unconditional
+    `--events` would break 1.0.x installs on the old grant.
+  - An existing dump directory open to other users is **warned about, not
+    chmod'ed** (it may be a shared directory); dump files themselves are
+    always made 0600.
+  - An invalid `MARIADB_DUMP_KEEP_DAYS` still dumps, deletes nothing and
+    exits 1 (1.0.2 dumped and silently skipped retention).
+  - The config is refused if not owned by the running user (root) or if
+    others can write to it; readable by others is only a warning (the
+    `%post` fixes the mode on upgrade).
+  - Database names containing `/` or a control character are refused (err,
+    exit 1); names starting with `-` are dumped, after `--`.
+  - The log tag `OZO MariaDB Backup` is unchanged even though journald can't
+    index it; the README documents `journalctl SYSLOG_FACILITY=16`.
+- **Alternatives:** PaulBlart's `chmod 0700` of the directory; failing the
+  whole run on a bad `KEEP_DAYS`; a new log tag.
+- **Why:** Each alternative changes something operators see or rely on.
+- **Revisit if:** The human prefers an alternative; each is a small change.

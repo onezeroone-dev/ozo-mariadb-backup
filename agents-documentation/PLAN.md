@@ -18,7 +18,9 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` pending · `[-]` dropped
   behaviour and open questions. First pass done 2026-12-04 (KNOWLEDGE.md); open
   questions in STATUS.md await the human. Plan:
   [plans/ozo-mariadb-backup-onboarding-plan-1.md](plans/ozo-mariadb-backup-onboarding-plan-1.md), section 1.
-- [ ] **M2: Initial code review**: Linny reviews script, spec, cron, config and
+- [x] **M2: Initial code review** (done 2026-12-06:
+  [REVIEW-2026-12-06-CODE.md](REVIEW-2026-12-06-CODE.md), with DeBrA's and
+  PaulBlart's reviews): Linny reviews script, spec, cron, config and
   build script (shellcheck, rpmlint, error handling, restore path, scheduling,
   logging), grouped must fix / should fix / consider; PaulBlart reviews
   credential handling; DeBrA reviews the database side (credentials and
@@ -26,10 +28,14 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` pending · `[-]` dropped
   section 2.
 - [ ] **M3: Comments and documentation pass with Commela**: comments and README
   reviewed, restore procedure documented, README credits added. Plan section 3.
-- [ ] **M4: Automated test suite**: missing today, so CRITICAL. Bats unit tests
+- [~] **M4: Automated test suite**: written 2026-12-06 (50 unit, 16
+  integration, 19-check RPM lifecycle; all pass on Alma and Debian); awaiting
+  Contesta's audit. Bats unit tests
   with stubs, `shellcheck`, RPM install/upgrade/remove test, and a real
   dump-and-restore test. Plan section 4.
-- [ ] **M5: First development cycle (probably on `development`)**: fix the
+- [x] **M5: First development cycle** (done 2026-12-06 on `development`,
+  version 1.1.0, D2/D3; review table says fixed, deferred or rejected per
+  finding): fix the
   credential exposure first. The config holding `MARIADB_DUMP_PASS` is
   installed 0644, the password is passed as `-p...` on the command line where
   `ps` shows it, and dumps are probably world-readable (no `umask 077`). Also

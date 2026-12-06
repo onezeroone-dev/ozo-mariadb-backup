@@ -2,6 +2,15 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-06 (development cycle, version 1.1.0)
+
+Agents: Linny (briefed by the consultant).
+
+- M2 review (shellcheck, rpmlint on spec and lab-built RPMs, probes on 10.11) in `REVIEW-2026-12-06-CODE.md`; every Linny, DeBrA and PaulBlart finding marked fixed, deferred or rejected.
+- Wrote the suite: `tests/unit` (stubs, 50), `tests/integration` (DeBrA's restore design, 16), `tests/package/rpm-lifecycle.sh` (19). Showed 32 unit and 15 integration tests fail on 1.0.2.
+- Fixed per D2/D3: option file via `--defaults-file`, opt-in socket and operator option file, `.partial` + trailer check, utf8mb4, triggers and conditional events with a warn-only preflight, exact skip and retention, private modes, config 0600 `%config(noreplace)` with `%post chmod`, spec and `ozo-rpmbuild.sh` cleanup. Version 1.1.0.
+- Ran everything on both lab VMs (10.11.19 and 11.8.9); settled DeBrA's 11.x privilege question. Left at: not committed (the consultant commits); Contesta, Commela and Lawra next.
+
 ## 2026-12-05 (OZO Linux Lab ready)
 
 Agents: the consultant.

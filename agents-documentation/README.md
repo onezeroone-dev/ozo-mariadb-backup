@@ -25,13 +25,14 @@ Approved plans are kept in [plans/](plans/), named
 ## Other project docs
 
 - [../README.md](../README.md): prerequisites (backup database user), installation, configuration, cron.
-- [../CHANGELOG.md](../CHANGELOG.md): release history (1.0.0 to 1.0.2).
+- [../CHANGELOG.md](../CHANGELOG.md): release history (1.0.0 to 1.1.0).
 - [../ozo-mariadb-backup.sh](../ozo-mariadb-backup.sh): the script itself (installed to `/usr/sbin`).
 - [../ozo-mariadb-backup.spec](../ozo-mariadb-backup.spec): RPM spec; an identical copy lives in the `ozo-rpmbuild` repo under `SPECS/`.
 - [../ozo-mariadb-backup.conf](../ozo-mariadb-backup.conf): settings, including the database password (`/etc/ozo-mariadb-backup.conf`).
 - [../ozo-mariadb-backup](../ozo-mariadb-backup): the `/etc/cron.d` file.
 - [../ozo-rpmbuild.sh](../ozo-rpmbuild.sh): packs the tarball, lints, builds and signs the RPM on a build host.
 - [../LICENSE](../LICENSE): GNU GPL version 2.
+- [../tests/](../tests/): `unit/` (Bats with stubs), `integration/` (real MariaDB restore tests, opt-in), `package/` (RPM install, upgrade and remove). Commands in [KNOWLEDGE.md](KNOWLEDGE.md).
 
 ## Contributors
 
@@ -40,4 +41,6 @@ anyone new. Commela builds the credits in the repo's root README from this
 list, so keep it accurate and don't remove past contributors.
 
 - Claude (consultant): onboarding setup and coordination
-- Linny: Senior Server Engineer; onboarding plan
+- Linny: Senior Server Engineer; onboarding plan, code review, test suite and 1.1.0 fixes
+- DeBrA: database review and restore-test design
+- PaulBlart: security review

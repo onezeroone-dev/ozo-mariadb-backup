@@ -1,49 +1,59 @@
 # Status: resume here
 
-Last handoff: 2026-12-05
+Last update: 2026-12-06 (Linny, development cycle; not yet handed off or
+committed: the consultant commits)
 
-Onboarding. The project has been read end to end (script, spec, cron file,
-config, build script, README) and the agent documentation and an onboarding
-plan have been written. No code or project docs have been changed. A first
-read shows security problems with the database password (world-readable config
-file, password on the command line) and dumps, a failed dump being reported as
-success, and a config file that an RPM upgrade overwrites. These are
-preliminary findings in the plan, to confirm in the M2 review. There is no
-automated test suite (critical under the testing standard).
+Version **1.1.0** on `development`: M2 review written
+([REVIEW-2026-12-06-CODE.md](REVIEW-2026-12-06-CODE.md)), the test suite
+exists (M4), and DeBrA's and PaulBlart's this-cycle findings are fixed (M5),
+under D2 and D3. Backwards compatible: existing configs (USER/PASS), the cron
+schedule, dump directory and dump file names keep working; new settings
+`MARIADB_DUMP_AUTH` and `MARIADB_DUMP_OPTION_FILE` are opt-in.
 
-## Blocker
+Test results 2026-12-06 (Linny's runs; Contesta hasn't audited yet):
 
-None for reading and review. Linting and testing need a Linux environment with
-`shellcheck`, `bats`, `rpmlint`, `rpmbuild` and a MariaDB server; none is
-installed on the workstation (see KNOWLEDGE.md). The human needs to choose
-where these run.
+| Suite | ozo-lab-alma10 (MariaDB 10.11.19) | ozo-lab-debian13 (MariaDB 11.8.9) |
+|---|---|---|
+| `bats tests/unit` | 50/50 | 50/50 |
+| `OZO_MARIADB_BACKUP_INTEGRATION=1 bats tests/integration` | 16/16 | 16/16 |
+| `tests/package/rpm-lifecycle.sh` 1.0.2 → 1.1.0 | 19/19 | n/a (RPM) |
+
+Against 1.0.2 (testability changes only): 32 of 46 unit behaviour tests and
+15 of 16 integration tests fail; see the review for which and why.
 
 ## Next steps
 
-1. Ask the human to review and approve
-   [plans/ozo-mariadb-backup-onboarding-plan-1.md](plans/ozo-mariadb-backup-onboarding-plan-1.md).
-   If they want changes, write variant 2.
-2. Because of the password findings, ask the human now whether any live
-   server runs this package, and if so suggest (don't do) `chmod 600
-   /etc/ozo-mariadb-backup.conf` and checking the mode of `/var/lib/mysql-dump`
-   as an interim step. Also warn that the next RPM upgrade replaces the config.
-3. Ask where linting and tests should run (plan section 4.3). Don't install
-   anything on the workstation or WSL without the human's yes.
-4. Start M2 per plan section 2: `shellcheck -s bash ozo-mariadb-backup.sh
-   ozo-rpmbuild.sh`, `rpmlint ozo-mariadb-backup.spec`, confirm or reject each
-   preliminary finding, and write the review grouped must fix / should fix /
-   consider. Bring in PaulBlart for credentials (plan section 2.4).
+1. The consultant commits. Mark the new scripts executable in git:
+   `git add --chmod=+x tests/integration/helpers/fingerprint.sh
+   tests/package/rpm-lifecycle.sh` (the tests call them with `bash`, so this
+   is tidiness, not a blocker).
+2. Contesta audits and runs the suite (code is maturing: all findings fixed).
+3. Commela: docs pass (M3): restore procedure (DeBrA's text), README polish,
+   `SECURITY.md`, Acknowledgements, comments. See "For Commela" in the
+   review hand-off.
+4. Lawra: LICENSE has the old FSF postal address (rpmlint
+   `incorrect-fsf-address`); the new GPL-2.0-only notice in the script
+   header; CHANGELOG wording on the security fixes (C-2).
+5. The human: enable GitHub private vulnerability reporting (C-2); decide
+   the open questions below; build and sign on the EL9 and EL10 build hosts
+   with `ozo-rpmbuild.sh` (EL9/MariaDB 10.5 is untested).
+6. Keep the spec copy in `ozo-rpmbuild/SPECS/` in step (it is still 1.0.2).
+
+## Open questions for the human
+
+- Socket authentication as the default for **new** installs (DeBrA's
+  preference)? D3 kept password; a one-line change in the shipped config.
+- Drop `--flush-logs` (DeBrA S2)? D3 kept it.
+- Opt-in `--system=users,...` portable accounts file (DeBrA S6), `--lock-tables`
+  fallback for non-InnoDB databases (S5), `flock` against overlapping runs,
+  a systemd timer, a journald-friendly log tag: all deferred, each needs a
+  decision because operators would see it.
+- An existing dump directory that others can open is warned about, not
+  changed (it may be shared). Should the script `chmod 0700` it instead
+  (PaulBlart's suggestion)?
 
 ## Done but unverified
 
-- Nothing executable was changed. Preliminary findings come from reading; none
-  has been reproduced against a MariaDB server yet.
-
-## Open questions
-
-- Where should lint and tests run (VM, container or WSL)?
-- Is the package deployed on live servers today (see next step 2)?
-- Should the script authenticate as root over the Unix socket (no stored
-  password at all), or keep a dedicated `mysql-backup` user with an option file?
-- MariaDB only, or MySQL too? The service check is hard-coded to `mariadb`.
-- **OZO Linux Lab (ready 2026-12-05):** two disposable Hyper-V VMs, `OZO Linux Lab AlmaLinux` (AlmaLinux 10, 172.16.1.3) and `OZO Linux Lab Debian` (Debian 13, 172.16.1.4), where Linny has root over SSH (`ssh ozo-lab-alma10`, `ssh ozo-lab-debian13`) to build, lint and test Linux work. Use the WSL distros for quick lint, and the lab when the work needs a real machine. Linny's access to the RPM build hosts is still pending. Details: `~/Git/Orchestrator/claude/labs/ozo-linux-lab.md`.
+- EL9 (MariaDB 10.5) and MySQL: not tested; no lab VM.
+- `ozo-rpmbuild.sh` on the real build hosts (signing path): not run; the lab
+  build used `OZO_RPMBUILD_SIGN=0` and `OZO_RPMBUILD_TOPDIR`.

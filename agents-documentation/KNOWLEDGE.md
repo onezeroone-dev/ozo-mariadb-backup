@@ -3,96 +3,135 @@
 Labels: **Verified** (observed or tested, with evidence) · **Inferred**
 (reasoned, not tested) · **Hypothesis** (to be tested)
 
-Line numbers refer to `ozo-mariadb-backup.sh` version 1.0.2 as read on 2026-12-04.
+Line numbers refer to `ozo-mariadb-backup.sh` 1.1.0 unless "1.0.2:" says
+otherwise. The 1.0.2 findings and their status are in
+[REVIEW-2026-12-06-CODE.md](REVIEW-2026-12-06-CODE.md).
 
 ## Environment and commands
 
-- **No automated test suite exists**, so there is no test command yet. This is
-  critical under the global testing standard; see M4 in [PLAN.md](PLAN.md).
-  **Verified**: repo file listing 2026-12-04.
-- Target platform: AlmaLinux, RHEL and Rocky Linux 9 and 10 from the One Zero
-  One repository; Debian "PENDING". **Verified**: README.
-- Build: `bash ozo-rpmbuild.sh` on an EL build host with `/srv/rpmbuild`,
-  `rpmlint`, `rpmbuild` and a signing key. No shebang; `OSRELE=10` hard-coded.
-  **Verified**. An el9 1.0.2 SRPM exists in `ozo-rpmbuild/SRPMS`, so the
-  variable is presumably edited by hand for EL9 builds. **Inferred**.
-- The spec is duplicated identically in `~/Git/Orchestrator/ozo-rpmbuild/SPECS/`.
-  **Verified**: `diff` on 2026-12-04.
-- Workstation tooling: `shellcheck`, `bats`, `rpmlint`, `rpmbuild`, Docker are
-  not on the Git Bash PATH; WSL Debian 13 (trixie) has none of them.
-  **Verified**: `command -v` checks on 2026-12-04.
+- **Unit tests** (no database; stubs on a private PATH):
+  `bats tests/unit` (50 tests, including `shellcheck` and a version-agreement
+  check). Needs bats with bats-support and bats-assert (`bats_load_library`,
+  found in `/usr/lib/bats` on both lab VMs) and ShellCheck. **Verified**:
+  50/50 on `ozo-lab-alma10` and `ozo-lab-debian13`, 2026-12-06.
+- **Integration and restore tests** (root, real MariaDB, run only when asked):
+  `OZO_MARIADB_BACKUP_INTEGRATION=1 bats tests/integration`. Refuses to run
+  unless the host name starts with `ozo-lab-` or
+  `/etc/ozo-mariadb-backup-test-host` exists. Creates and drops `ozo_it_*`,
+  `info`, `ozo-it-hyphen`, `x-ozo-it-hyphen` and the accounts
+  `ozo_it_backup`, `ozo_it_oldgrant`; moves `/root/.my.cnf` aside during
+  test 14 and puts it back; mounts a 64 KiB tmpfs in test 16. **Verified**:
+  16/16 on Alma (10.11.19) and Debian (11.8.9), 2026-12-06; databases and
+  accounts gone afterwards.
+- **Package test** (EL VM, root): `bash tests/package/rpm-lifecycle.sh
+  OLD.rpm NEW.rpm`. Installs, upgrades and removes; leaves the package
+  removed. **Verified**: 19/19 on Alma 10, 1.0.2 → 1.1.0.
+- From the workstation: `sh ~/Git/Orchestrator/claude/labs/ozo-lab-sync.sh
+  ~/Git/Orchestrator/ozo-mariadb-backup ozo-lab-alma10`, then
+  `ssh ozo-lab-alma10 'cd /root/work/ozo-mariadb-backup && bats tests/unit'`.
+- **Lab RPM build without signing** (from a copy with no `.git`, as on the
+  build hosts): `OZO_RPMBUILD_TOPDIR=/root/work/ozo-mariadb-backup-rpm/top-new
+  OZO_RPMBUILD_SIGN=0 bash ozo-rpmbuild.sh`. Unset, both knobs leave the build
+  host's behaviour unchanged (`/srv/rpmbuild`, `rpm --addsign`). The 1.0.2
+  RPM built for upgrade tests is at
+  `/root/work/ozo-mariadb-backup-rpm/top/RPMS/noarch/` on Alma (disposable).
+- **Showing a test fails on 1.0.2:** make a copy of 1.0.2 with only the two
+  testability changes (config path `${MARIADB_DUMP_CONFIGURATION:-...}`, and
+  the main block wrapped in `main` behind a `BASH_SOURCE` guard), then run
+  with `OZO_TEST_SCRIPT=/path/to/copy` (both suites honour it). For the
+  integration suite also set `OZO_IT_PASSWORD=Simple-Pass-1`, because 1.0.2
+  can't log in with the default test password (unquoted `-p${PASS}`).
+- Target platform: AlmaLinux, RHEL and Rocky Linux 9 and 10; Debian
+  "PENDING". EL9's MariaDB 10.5 is untested (no lab VM).
 
-## Architecture and key facts
+## Architecture and key facts (1.1.0)
 
-- Runs as root from `/etc/cron.d/ozo-mariadb-backup` daily at 04:00 on the
-  database server itself. **Verified**: cron file.
-- Reads `/etc/ozo-mariadb-backup.conf` by `source` (Bash, as root).
-  **Verified**: lines 57–60, 189.
-- Lists databases with `mysql -Bse 'show databases'`, skips any whose name is
-  found in `MARIADB_DUMP_SKIP_DB`, and for each runs `mysqldump ...
-  --single-transaction --skip-lock-tables --routines=TRUE --flush-logs
-  --default-character-set=utf8 --ignore-table=mysql.event` to
-  `MARIADB_DUMP_DIR/YYYYmmdd-HHMMSS-<db>-mysqldump.sql`, then `bzip2`.
-  **Verified**: lines 106–130.
-- Retention: after a successful dump of a database, deletes that database's
-  dumps with `-mtime +MARIADB_DUMP_KEEP_DAYS`. A failed dump never triggers
-  deletion, which is the right way round. **Verified**: line 130.
-- Logging: `logger -p local0.<level> -t "OZO MariaDB Backup"`. **Verified**: line 27.
-- RPM: `/etc/ozo-mariadb-backup.conf` installed 0644 and **not**
-  `%config(noreplace)`; cron file is `%config(noreplace)`; `Requires: bash`
-  only; `%changelog` tops out at 1.0.1-1 while `Version: 1.0.2`; `License: GPL`
-  while LICENSE is GPL v2. **Verified**: spec.
+- Runs as root from `/etc/cron.d/ozo-mariadb-backup` daily at 04:00
+  (unchanged). `main` sets `set -euo pipefail` and `umask 077`, makes a
+  private `mktemp -d` work dir (option file, clients' stderr), and an `EXIT`
+  trap removes it and any `.partial` file and logs an unexpected stop.
+- Config: `MARIADB_DUMP_CONFIGURATION` from the environment, default
+  `/etc/ozo-mariadb-backup.conf` (unchanged). Refused unless owned by the
+  running user and not group/other-writable; warning if group/other-readable.
+  Then `source`d.
+- Authentication modes: `password` (default; USER/PASS written to
+  `client.cnf` with `"..."` quoting, `\` → `\\`, `"` → `\"`), `socket`
+  (`MARIADB_DUMP_AUTH="socket"`: `[client] user=root`), or
+  `MARIADB_DUMP_OPTION_FILE` (operator file, refused unless owned by the
+  running user with no group/other bits). Always passed as the first
+  argument, `--defaults-file=` (not `--defaults-extra-file`: DeBrA verified
+  `~/.my.cnf` overrides an extra file). `socket`/`host`/`port`/`protocol` are
+  copied from `my_print_defaults client client-server client-mariadb`.
+- Listing: `-N -B -r -e 'SELECT SCHEMA_NAME FROM information_schema.SCHEMATA
+  ORDER BY SCHEMA_NAME'`, exit status checked, read line by line.
+- Preflight (warn only, D3): the account's own rows in
+  `information_schema.USER_PRIVILEGES` (filtered on `GRANTEE` built from
+  `CURRENT_USER()`); warns about missing `SELECT`, `SHOW VIEW`, `TRIGGER`,
+  `EVENT`, `RELOAD`. `--events` is added only if `EVENT` is present.
+- Dump: `mariadb-dump --defaults-file=F --single-transaction --routines
+  --triggers --default-character-set=utf8mb4 --no-tablespaces --flush-logs
+  --ignore-table=mysql.event [--events] -- DB | bzip2 -c >
+  STAMP-DB-mysqldump.sql.bz2.partial`, then trailer check
+  (`bzip2 -dc | tail -n 1 | grep -q '^-- Dump completed'`), then `mv` to
+  the final name (unchanged: `YYYYmmdd-HHMMSS-<db>-mysqldump.sql.bz2`).
+- Retention after a successful dump only: `find DIR/ -maxdepth 1 -type f`
+  with `-name` = 14-digit timestamp pattern + glob-escaped DB name +
+  `-mysqldump.sql.bz2` (or `.sql.bz2.partial`, or `.sql`), `-mtime +KEEP_DAYS
+  -delete`.
+- Exit codes: 0 success, 1 any failure (including a database name with `/`
+  or a control character, and an invalid `MARIADB_DUMP_KEEP_DAYS`, which
+  still dumps but deletes nothing).
+- RPM: config `%attr(0600,root,root) %config(noreplace)`; `%post` chmods an
+  existing config to 0600; script 0755; `%license LICENSE`; `%doc README.md
+  CHANGELOG.md`; the tarball made by `ozo-rpmbuild.sh` now holds those three
+  files too.
 
 ## Pitfalls and fixes
 
-Found by reading; none reproduced yet. Each is confirmed or rejected in M2.
-
-- The database password is world-readable: the config holding
-  `MARIADB_DUMP_PASS` is installed 0644. **Verified** (spec line 31).
-- The password is passed as `-p${MARIADB_DUMP_PASS}` on the `mysql` and
-  `mysqldump` command lines (lines 106, 122), where any local user can read it
-  from `ps` or `/proc/<pid>/cmdline` while they run. Use an option file
-  (`--defaults-extra-file`, mode 0600) or Unix-socket authentication.
-  **Verified** (code).
-- Because the config isn't `%config(noreplace)`, an RPM upgrade replaces it
-  with the shipped placeholder password; dumps then fail every night.
-  **Inferred** from RPM's handling of non-`%config` files; test in M4.
-- Dumps and the dump directory are created with root's default umask, so
-  `/var/lib/mysql-dump` and every dump are probably world-readable.
-  **Inferred**: no `umask` or `chmod` in the script; check modes in M4.
-- A failed `mysqldump` logs an error but doesn't set `RETURN=1` (lines
-  138–141), so a run where every dump fails can still exit 0; the partial
-  `.sql` file is left behind uncompressed. **Verified** (code).
-- `--default-character-set=utf8` is the 3-byte `utf8mb3`; 4-byte characters
-  (emoji and some CJK) in `utf8mb4` data are probably damaged in the dump. Use
-  `utf8mb4`. **Inferred**; test with a 4-byte character in M4.
-- The skip check is a substring match (`grep -q "${DATABASE}"`, line 114), so a
-  database named `info` or `schema` would be skipped silently. **Verified** (code).
-- Errors are hidden: the program loop's output goes to `/dev/null` (line 193),
-  and the final failure message is logged at `info` (line 199). **Verified**.
-- `MARIADB_DUMP_KEEP_DAYS` isn't validated (line 62); the README calls it a
-  "number of database backups" but it is an age in days. **Verified**.
-- The service check is `systemctl is-active mariadb` (line 84), which would
-  fail on MySQL (`mysqld`) despite the README's "should work with MySQL".
+- **`--events` without the `EVENT` privilege fails the whole dump**
+  (`Couldn't execute 'show events': Access denied ... (1044)`, exit 2). So
+  `--events` must stay conditional, or every 1.0.x install on the old grant
+  breaks. **Verified** 10.11.19.
+- **`USER_PRIVILEGES` shows every account's rows** to an account with global
+  `SELECT`; filter on `GRANTEE`. **Verified** 10.11.19.
+- **Privileges through roles** don't appear in `USER_PRIVILEGES`: an account
+  with `EVENT` only via a default role gets a warning and no `--events`.
   **Inferred**.
+- **`--` ends `mariadb-dump`'s options**; a database named like an option is
+  taken as a name. **Verified** 10.11.19 (`Unknown database
+  '--result-file=/tmp/x'`, no file written).
+- **The log tag has spaces**, so journald stores no `SYSLOG_IDENTIFIER`:
+  `journalctl -t "OZO MariaDB Backup"` finds nothing. Use
+  `journalctl SYSLOG_FACILITY=16` (and the tag is at the start of
+  `MESSAGE`). Unchanged since 1.0.0 to keep existing filters. **Verified**
+  Alma 10.
+- **rpm keeps a kept config's old mode.** Upgrading 1.0.2 (non-`%config`,
+  0644) → 1.1.0 (`%config(noreplace)`, 0600) with an edited file keeps the
+  content and the 0644 mode (new default to `.rpmnew`, 0600), so the `%post`
+  `chmod` is what makes it 0600. An unedited file is replaced with the new
+  one at 0600. **Verified** (`rpm -U --noscripts`, and the lifecycle test).
+- Bash `${p//\\/\\\\}` doesn't double a backslash on 5.2; use a `bs="\\"`
+  variable (DeBrA, **Verified**). ShellCheck flags `bs='\'` (SC1003); `"\\"`
+  is the same string without the warning.
+- A `[0-9]*-foo-mysqldump...` glob also matches `x-foo`'s files: the tests'
+  own helper fell into the S3 trap until it switched to a regex.
+- The unit stubs need every external tool on the private PATH (`basename`,
+  `cp`, `cut` were missing at first and broke the call log silently).
 
 ## Developed expertise
 
 - `--single-transaction` gives a consistent dump only for InnoDB tables;
-  MyISAM or Aria tables can be caught mid-change. **Inferred** from MariaDB
-  behaviour; worth one line in the README.
+  1.1.0 warns about others by name. **Documented** (DeBrA).
 - `--flush-logs` once per database rotates the binary log once per database
-  each night. **Inferred**; decide in M2 whether it's wanted.
+  and runs `FLUSH LOCAL TABLES` (DeBrA, **Verified**); kept by D3.
 - The dumps are local to the database server, so they're only a backup once
   another tool copies them off-host (for example OZO Rdiff Backup pulling
-  `/var`). **Inferred** from design; the README should say so.
-
-## Hypotheses to test
-
-- The README's `GRANT SELECT, RELOAD, LOCK TABLES, SHOW VIEW` is enough for
-  `--routines` and triggers on current MariaDB on EL9 and EL10. **Hypothesis**:
-  test in the throwaway MariaDB; newer releases may need `SHOW CREATE ROUTINE`
-  or `TRIGGER`.
+  `/var`). **Inferred**; README note for Commela.
+- **MariaDB 11.8.9** (Debian 13): `SELECT, SHOW VIEW, TRIGGER, EVENT,
+  RELOAD` on `*.*` dumps routines, triggers, events and views, and the
+  restore matches the fingerprint. The 11.3+ `SHOW CREATE ROUTINE` privilege
+  isn't needed when the account has global `SELECT`. **Verified** 2026-12-06
+  (integration test 4 on Debian).
 
 ## How `ozo-rpmbuild.sh` is used (the human, 2026-12-06)
 
@@ -108,6 +147,6 @@ Found by reading; none reproduced yet. Each is confirmed or rejected in M2.
   download anything.
 - Consequences for changes to the script: it must work from an extracted
   release tarball, **with no `.git` directory** (so not `git archive`), and on
-  both EL9 and EL10 (so `OSRELE`, hard-coded to 10 today, must be **determined at
-  runtime**, for example from `rpm -E %{rhel}`; the human, 2026-12-06). Keep the human's steps working; if a change
+  both EL9 and EL10 (so `OSRELE` must be **determined at runtime**; the human,
+  2026-12-06). Done in 1.1.0: `OSRELE="$(rpm -E '%{rhel}')"`, checked numeric. Keep the human's steps working; if a change
   would alter them, raise it with the human first.
