@@ -2,6 +2,15 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-06 (pre-audit pass, after Commela's docs rewrite)
+
+Agents: Linny (for the consultant).
+
+- Pre-audit pass. `ozo-rpmbuild.sh` switches unified across the four repos: `OZO_RPMBUILD_NOSIGN=1` skips signing (only the value `1`), `_topdir` always passed (default `/srv/rpmbuild`, same as the build hosts' `~/.rpmmacros`), `SOURCES`/`SPECS` created if missing, RPM path from `%{dist}`. Here: `OZO_RPMBUILD_SIGN=0` became `OZO_RPMBUILD_NOSIGN=1`; RPM path now `%{dist}` (was `.el<rhel>`); `rpm -E '%{?rhel}'`; `_topdir` always passed; the script now `cd`s to its own directory (it only worked when run from there).
+- New `tests/unit/rpmbuild.bats` (10 stub tests); 7 fail on the old script.
+- Verified `journalctl -g "OZO MariaDB Backup"` and `SYSLOG_FACILITY=16` on EL10 and Debian 13; `-t` finds nothing.
+- Tests: unit 60/60 on Alma 10 and Debian 13; `rpm-lifecycle.sh` 19/19 on Alma (1.0.2 to 1.1.0 built unsigned with the new switch). Integration suite not rerun (nothing it covers changed).
+
 ## 2026-12-06 (after Lawra's licence review)
 
 Agents: Linny (for the consultant).

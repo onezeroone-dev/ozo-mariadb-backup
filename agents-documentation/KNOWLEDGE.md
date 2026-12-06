@@ -9,11 +9,13 @@ otherwise. The 1.0.2 findings and their status are in
 
 ## Environment and commands
 
+- Shared Linux pitfalls (journald tags with spaces, libvirt after install, SSH `restrict` and host keys): `~/Git/Orchestrator/claude/knowledge/linux-pitfalls.md`.
+
 - **Unit tests** (no database; stubs on a private PATH):
-  `bats tests/unit` (50 tests, including `shellcheck` and a version-agreement
-  check). Needs bats with bats-support and bats-assert (`bats_load_library`,
+  `bats tests/unit` (60 tests, including `shellcheck`, a version-agreement
+  check and 10 `ozo-rpmbuild.sh` tests in `rpmbuild.bats`). Needs bats with bats-support and bats-assert (`bats_load_library`,
   found in `/usr/lib/bats` on both lab VMs) and ShellCheck. **Verified**:
-  50/50 on `ozo-lab-alma10` and `ozo-lab-debian13`, 2026-12-06.
+  60/60 on `ozo-lab-alma10` and `ozo-lab-debian13`, 2026-12-06.
 - **Integration and restore tests** (root, real MariaDB, run only when asked):
   `OZO_MARIADB_BACKUP_INTEGRATION=1 bats tests/integration`. Refuses to run
   unless the host name starts with `ozo-lab-` or
@@ -29,11 +31,23 @@ otherwise. The 1.0.2 findings and their status are in
 - From the workstation: `sh ~/Git/Orchestrator/claude/labs/ozo-lab-sync.sh
   ~/Git/Orchestrator/ozo-mariadb-backup ozo-lab-alma10`, then
   `ssh ozo-lab-alma10 'cd /root/work/ozo-mariadb-backup && bats tests/unit'`.
-- **Lab RPM build without signing** (from a copy with no `.git`, as on the
-  build hosts): `OZO_RPMBUILD_TOPDIR=/root/work/ozo-mariadb-backup-rpm/top-new
-  OZO_RPMBUILD_SIGN=0 bash ozo-rpmbuild.sh`. Unset, both knobs leave the build
-  host's behaviour unchanged (`/srv/rpmbuild`, `rpm --addsign`). The 1.0.2
-  RPM built for upgrade tests is at
+- **Test builds of the RPM** (the `ozo-rpmbuild.sh` switches are the same in
+  ozo-znap-and-zhip, ozo-rdiff-backup, ozo-mariadb-backup and
+  ozo-virt-install since 2026-12-06):
+  `OZO_RPMBUILD_TOPDIR=<scratch dir> OZO_RPMBUILD_NOSIGN=1 bash ozo-rpmbuild.sh`
+  builds unsigned in a scratch tree. The script always passes
+  `--define "_topdir <tree>"` (default `/srv/rpmbuild`, which is also what the
+  build hosts' `~/.rpmmacros` sets, from `ozo-rpmbuild/.rpmmacros`), creates
+  `SOURCES` and `SPECS` if missing, finds its files next to itself, and names
+  the RPM it signs with `rpm -E %{?dist}`. Only the exact value `1` skips
+  signing. With neither variable set (the build hosts) it lints, builds the
+  SRPM and RPM, and signs, as before. **Verified** 2026-12-06: stub unit tests
+  (`tests/unit/*rpmbuild.bats`) on both lab VMs, and unsigned builds of all
+  four on `ozo-lab-alma10` (EL10). Signing on the real build hosts: not run.
+  Before 2026-12-06 this repo's script differed: `OZO_RPMBUILD_SIGN=0`
+  (now `OZO_RPMBUILD_NOSIGN=1`), `_topdir` passed only when overridden, the
+  RPM path built from `.el<rhel>` instead of `%{dist}`, and it had to be run
+  from its own directory. The 1.0.2 RPM built for upgrade tests is at
   `/root/work/ozo-mariadb-backup-rpm/top/RPMS/noarch/` on Alma (disposable).
 - **Showing a test fails on 1.0.2:** make a copy of 1.0.2 with only the two
   testability changes (config path `${MARIADB_DUMP_CONFIGURATION:-...}`, and

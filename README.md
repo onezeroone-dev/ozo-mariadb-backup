@@ -167,6 +167,12 @@ The package test installs, upgrades and removes the RPM on a disposable Enterpri
 bash tests/package/rpm-lifecycle.sh OLD.rpm NEW.rpm
 ```
 
+To build an unsigned test RPM in a scratch tree on an Enterprise Linux machine, without touching `/srv/rpmbuild` or needing the signing key, set two variables that the build hosts leave unset:
+
+```bash
+OZO_RPMBUILD_TOPDIR=/var/tmp/rpmbuild-test OZO_RPMBUILD_NOSIGN=1 bash ozo-rpmbuild.sh
+```
+
 ## Notes
 * [Change log](CHANGELOG.md)
 * [Security policy](SECURITY.md): how to report a security problem.

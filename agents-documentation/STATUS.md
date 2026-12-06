@@ -1,5 +1,7 @@
 # Status: resume here
 
+**Update 2026-12-06 (Linny, pre-audit pass, after Commela's docs commit):** uncommitted changes on `development` for the consultant to commit; see the top LOG.md entry. `ozo-rpmbuild.sh` test switches are now the same in all four OZO Systems Automation repos (`OZO_RPMBUILD_TOPDIR`, `OZO_RPMBUILD_NOSIGN=1`; see KNOWLEDGE.md). Next: Contesta's official audit and run.
+
 Last update: 2026-12-06 (Linny, development cycle; not yet handed off or
 committed: the consultant commits)
 
@@ -14,7 +16,7 @@ Test results 2026-12-06 (Linny's runs; Contesta hasn't audited yet):
 
 | Suite | ozo-lab-alma10 (MariaDB 10.11.19) | ozo-lab-debian13 (MariaDB 11.8.9) |
 |---|---|---|
-| `bats tests/unit` | 50/50 | 50/50 |
+| `bats tests/unit` | 60/60 | 60/60 |
 | `OZO_MARIADB_BACKUP_INTEGRATION=1 bats tests/integration` | 16/16 | 16/16 |
 | `tests/package/rpm-lifecycle.sh` 1.0.2 → 1.1.0 | 19/19 | n/a (RPM) |
 
@@ -56,4 +58,4 @@ Against 1.0.2 (testability changes only): 32 of 46 unit behaviour tests and
 
 - EL9 (MariaDB 10.5) and MySQL: not tested; no lab VM.
 - `ozo-rpmbuild.sh` on the real build hosts (signing path): not run; the lab
-  build used `OZO_RPMBUILD_SIGN=0` and `OZO_RPMBUILD_TOPDIR`.
+  build used `OZO_RPMBUILD_NOSIGN=1` (was `OZO_RPMBUILD_SIGN=0`) and `OZO_RPMBUILD_TOPDIR`.

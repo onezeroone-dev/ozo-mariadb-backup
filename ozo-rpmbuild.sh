@@ -1,8 +1,8 @@
 #!/bin/bash
 # Script Name: ozo-rpmbuild.sh
-# Description: Builds, lints and signs the ozo-mariadb-backup RPM on an Enterprise Linux build host. Run it from the directory holding the project's files (for example an extracted release tarball; no .git directory is needed).
+# Description: Builds, lints and signs the ozo-mariadb-backup RPM on an Enterprise Linux build host. It works from the directory holding this script and the project's files (for example an extracted release tarball; no .git directory is needed), wherever it is run from.
 # Usage      : bash ozo-rpmbuild.sh
-# Environment: for test builds only (the defaults are the build hosts' behaviour): OZO_RPMBUILD_TOPDIR, the rpmbuild top directory instead of /srv/rpmbuild, also passed to rpmbuild as %_topdir; OZO_RPMBUILD_SIGN=0 skips "rpm --addsign" (unsigned test build).
+# Environment: for test builds only, and unset on the build hosts: OZO_RPMBUILD_TOPDIR, the rpmbuild tree to use instead of /srv/rpmbuild (always passed to rpmbuild as %_topdir, so the build uses the tree this script filled); OZO_RPMBUILD_NOSIGN=1 skips "rpm --addsign" (unsigned test build).
 # Exit codes : 0 success; non-zero on any failure.
 # Copyright  : Copyright (C) 2023-2026 Andy Lievertz
 # License    : GNU General Public License, version 2 only (GPL-2.0-only). This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License version 2 as published by the Free Software Foundation. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the LICENSE file or https://www.gnu.org/licenses/old-licenses/gpl-2.0.html for details.
@@ -13,7 +13,8 @@ set -euo pipefail
 NAME="ozo-mariadb-backup"
 VERSION="1.1.0"
 ARCH="noarch"
-OSRELE="$(rpm -E '%{rhel}')"
+OSRELE="$(rpm -E '%{?rhel}')"
+DIST="$(rpm -E '%{?dist}')"
 PKRELE="1"
 TOPDIR="${OZO_RPMBUILD_TOPDIR:-/srv/rpmbuild}"
 SOURCESDIR="$TOPDIR/SOURCES"
@@ -22,15 +23,12 @@ SPECFILE="$NAME.spec"
 SPECPATH="$SPECSDIR/$SPECFILE"
 TARPATH="$SOURCESDIR/$NAME-$VERSION.tar.gz"
 RPMSPATH="$TOPDIR/RPMS"
-RPMPATH="$RPMSPATH/$ARCH/$NAME-$VERSION-$PKRELE.el$OSRELE.$ARCH.rpm"
-# Pass the build tree to rpmbuild only when it was overridden
-RPMBUILD_ARGS=()
-# Determine if the build tree was overridden
-if [[ -n "${OZO_RPMBUILD_TOPDIR:-}" ]]
-then
-    # Build tree was overridden; pass it
-    RPMBUILD_ARGS=(--define "_topdir $TOPDIR")
-fi
+RPMPATH="$RPMSPATH/$ARCH/$NAME-$VERSION-$PKRELE$DIST.$ARCH.rpm"
+# Always tell rpmbuild which tree to use, so it builds in the tree this script fills (the build hosts' ~/.rpmmacros sets the same /srv/rpmbuild)
+RPMBUILD_ARGS=(--define "_topdir $TOPDIR")
+
+# Work from the directory that holds this script and the project's files
+cd "$(dirname -- "${BASH_SOURCE[0]}")"
 
 # Determine if %{rhel} did not expand to a release number
 if [[ ! "$OSRELE" =~ ^[0-9]+$ ]]
@@ -65,10 +63,13 @@ cp "$SPECFILE" "$SPECSDIR"
     rpmlint "$SPECPATH"
     rpmbuild "${RPMBUILD_ARGS[@]}" -bs "$SPECPATH"
     rpmbuild "${RPMBUILD_ARGS[@]}" -bb "$SPECPATH"
-    # Determine if signing is wanted
-    if [[ "${OZO_RPMBUILD_SIGN:-1}" != 0 ]]
+    # Determine if this is a test build that skips signing
+    if [[ "${OZO_RPMBUILD_NOSIGN:-0}" == "1" ]]
     then
-        # Signing is wanted; sign the binary RPM
+        # Test build; report and do not sign
+        echo "OZO_RPMBUILD_NOSIGN=1: not signing $RPMPATH"
+    else
+        # Not a test build; sign the binary RPM
         rpm --addsign "$RPMPATH"
     fi
 )
