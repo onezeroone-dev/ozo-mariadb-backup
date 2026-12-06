@@ -31,9 +31,9 @@ Against 1.0.2 (testability changes only): 32 of 46 unit behaviour tests and
 3. Commela: docs pass (M3): restore procedure (DeBrA's text), README polish,
    `SECURITY.md`, Acknowledgements, comments. See "For Commela" in the
    review hand-off.
-4. Lawra: LICENSE has the old FSF postal address (rpmlint
-   `incorrect-fsf-address`); the new GPL-2.0-only notice in the script
-   header; CHANGELOG wording on the security fixes (C-2).
+4. Done 2026-12-06: Lawra replaced LICENSE with the FSF's current GPLv2
+   text (EL10 rebuild: no `incorrect-fsf-address`), unified the script
+   header and reviewed the CHANGELOG security wording.
 5. The human: enable GitHub private vulnerability reporting (C-2); decide
    the open questions below; build and sign on the EL9 and EL10 build hosts
    with `ozo-rpmbuild.sh` (EL9/MariaDB 10.5 is untested).

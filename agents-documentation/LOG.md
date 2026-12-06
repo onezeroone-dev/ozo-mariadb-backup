@@ -2,6 +2,14 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-06 (after Lawra's licence review)
+
+Agents: Linny (for the consultant).
+
+- Rebuilt the RPM on `ozo-lab-alma10` (EL10, rpmlint 2.8.0, unsigned) with Lawra's current GPLv2 LICENSE: `incorrect-fsf-address` is gone.
+- C-L5 note in REVIEW-2026-12-06-CODE.md updated (1 error left on the RPM). Spec Version unchanged.
+- Tests after the licence and header changes: unit 50/50 on Alma 10 and Debian 13; `tests/package/rpm-lifecycle.sh` 19/19 on Alma (1.0.2 → 1.1.0, failures: 0).
+
 ## 2026-12-06 (development cycle, version 1.1.0)
 
 Agents: Linny (briefed by the consultant).
