@@ -2,7 +2,7 @@
 
 Author: Linny (Senior Server Engineer), 2026-12-04. Amended by the consultant
 on 2026-12-04, at the human's request, to add DeBrA to the M2 review (section
-2.5). Status: draft, awaiting the human's approval.
+2.5). Status: approved by the human on 2026-12-06.
 
 Scope: get the team from "never seen it" to "understood, reviewed, documented
 and tested". This plan does not fix bugs; fixes follow in their own plan once

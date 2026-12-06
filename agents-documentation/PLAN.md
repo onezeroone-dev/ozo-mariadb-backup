@@ -42,4 +42,4 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` pending · `[-]` dropped
 
 | Plan file | Status | Notes |
 |---|---|---|
-| `plans/ozo-mariadb-backup-onboarding-plan-1.md` | Draft | Written by Linny 2026-12-04; DeBrA added to M2 by the consultant the same day; awaiting the human's approval. |
+| `plans/ozo-mariadb-backup-onboarding-plan-1.md` | Approved | Written by Linny 2026-12-04; DeBrA added to M2 by the consultant the same day; approved by the human 2026-12-06. |
