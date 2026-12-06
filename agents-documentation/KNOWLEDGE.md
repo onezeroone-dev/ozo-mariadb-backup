@@ -93,3 +93,19 @@ Found by reading; none reproduced yet. Each is confirmed or rejected in M2.
   `--routines` and triggers on current MariaDB on EL9 and EL10. **Hypothesis**:
   test in the throwaway MariaDB; newer releases may need `SHOW CREATE ROUTINE`
   or `TRIGGER`.
+
+## How `ozo-rpmbuild.sh` is used (the human, 2026-12-06)
+
+- `ozo-rpmbuild.sh` is meant to be run on **each** RPMBuild VM (`OZO AlmaLinux 9
+  RPMBuild` and `OZO AlmaLinux 10 RPMBuild`) to produce the RPM for that OS
+  version. **Decided**/stated by the human 2026-12-06.
+- The human believes their process starts by **downloading the release
+  `.tar.gz` from GitHub** onto the build host, then running the script from
+  the extracted tree. **Unverified**: the human will review the specifics.
+  The script itself only copies files from the current directory; it doesn't
+  download anything.
+- Consequences for changes to the script: it must work from an extracted
+  release tarball, **with no `.git` directory** (so not `git archive`), and on
+  both EL9 and EL10 (so `OSRELE` can't stay hard-coded to 10; derive it, for
+  example from `rpm -E %{rhel}`). Keep the human's steps working; if a change
+  would alter them, raise it with the human first.
