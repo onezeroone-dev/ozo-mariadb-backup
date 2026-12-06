@@ -149,7 +149,7 @@ journalctl -g "OZO MariaDB Backup" -p err --since yesterday
 A run that failed logs `Finished MariaDB Backup with errors.` Your monitoring system can alert on that line, or on the exit status if it runs the script itself. Warnings (`-p warning`) name missing privileges and tables that aren't InnoDB.
 
 ## Testing
-The unit tests need Bats (with the `bats-support` and `bats-assert` libraries) and ShellCheck, but no database:
+The unit tests need Bats (with the `bats-support` and `bats-assert` libraries), ShellCheck, `bzip2` and the GNU versions of `stat` and `touch`, but no database. A missing ShellCheck fails the lint test rather than skipping it:
 
 ```bash
 bats tests/unit
@@ -161,10 +161,29 @@ The integration and restore tests need `root` and a disposable MariaDB server. T
 OZO_MARIADB_BACKUP_INTEGRATION=1 bats tests/integration
 ```
 
+With the variable set, the suite fails if it isn't run as `root`. Test 17 restores dumps made on another server version and is skipped in a normal run. To run it, sync the repository to `/root/work/ozo-mariadb-backup` on two disposable test servers, then run this from a machine that can reach both as `root` over SSH:
+
+```bash
+sh tests/integration/cross-version.sh SOURCE_HOST TARGET_HOST
+```
+
 The package test installs, upgrades and removes the RPM on a disposable Enterprise Linux machine:
 
 ```bash
 bash tests/package/rpm-lifecycle.sh OLD.rpm NEW.rpm
+```
+
+`OLD.rpm` is an earlier release, built unsigned from its own commit and spec. In a git clone on an Enterprise Linux machine with `rpm-build`:
+
+```bash
+bash tests/package/build-old-rpm.sh v1.0.2 /var/tmp/old-rpm
+```
+
+Here `v1.0.2` is the tag of version 1.0.2. If the test machine has no clone, make an archive where there is one, copy it over and pass its path instead of the tag. On Windows, keep `core.autocrlf=false` as shown, or Git gives the archive CRLF line endings and the script refuses it:
+
+```bash
+git -c core.autocrlf=false archive --format=tar.gz --prefix=old/ -o old.tar.gz v1.0.2
+bash tests/package/build-old-rpm.sh old.tar.gz /var/tmp/old-rpm
 ```
 
 To build an unsigned test RPM in a scratch tree on an Enterprise Linux machine, without touching `/srv/rpmbuild` or needing the signing key, set two variables that the build hosts leave unset:

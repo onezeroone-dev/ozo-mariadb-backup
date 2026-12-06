@@ -2,6 +2,15 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-06 (fixes after Contesta's test audit)
+
+Agents: Linny (for the consultant).
+
+- Fixed every finding in REVIEW-2026-12-06-TESTS.md; the script is unchanged. Restore tests 5 and 6 restore into their own scratch databases (each shown to fail alone on broken code); test 13 labelled supplementary and new 13b records every client call (fails on 1.0.2); 12 unit error-path tests; `lint.bats` fails without ShellCheck and matches the version as a fixed string; opted in but not root now fails.
+- New `tests/package/build-old-rpm.sh` (OLD.rpm from a commit or a `git archive` tarball) and `tests/integration/cross-version.sh` with test 17 (DeBrA): 10.11.19 ↔ 11.8.9 pass both ways against the source's fingerprints; routines keep the source's `collation_connection`.
+- Docs: README Testing and KNOWLEDGE.md (`bzip2`, OLD.rpm, cross-version), stale counts in the code review and STATUS.
+- Tests: unit 72/72 on Alma 10 and Debian 13 (clean container: 72, 1 skip); integration 17 + 1 skip on both; package 19/19 on Alma.
+
 ## 2026-12-06 (pre-audit pass, after Commela's docs rewrite)
 
 Agents: Linny (for the consultant).

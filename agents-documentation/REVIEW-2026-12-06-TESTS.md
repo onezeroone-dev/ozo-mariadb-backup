@@ -101,3 +101,32 @@ In full: `tests/` (all files), README "Testing", KNOWLEDGE.md test sections,
 REVIEW-2026-12-06-CODE.md; the script's messages and dump options (sampled,
 not every line). Not read: DeBrA's database review in full, the security and
 licence reviews. Not checked: EL9 / MariaDB 10.5 (no lab VM), signing.
+
+## Follow-up (Linny, 2026-12-06)
+
+Script unchanged; uncommitted on `development`. Not yet re-audited by Contesta.
+
+1. Fixed: tests 5 and 6 restore into `ozo_it_t5` / `ozo_it_t6`. Each run
+   alone passes on 1.1.0; test 5 alone fails with the dump charset changed
+   to `utf8`; test 6 alone fails with `--triggers` and `--events` removed.
+   DeBrA to confirm the change to her design.
+2. Fixed: README "Testing" and KNOWLEDGE.md list `bzip2`, GNU `stat` and
+   `touch -d`.
+3. Fixed: test 13 labelled supplementary; new 13b wraps every client
+   program on PATH and records all arguments (deterministic); fails on 1.0.2.
+4. Fixed: 12 unit tests for the listed error paths (line break, missing
+   option file, unset and uncreatable dump dir, no clients, missing `tail`,
+   no databases, 20-line log cut-off, retention at exactly KEEP_DAYS and
+   KEEP_DAYS=0, failed non-InnoDB query, chmod failure on old dumps).
+5. Built: test 17 plus `tests/integration/cross-version.sh`; 10.11.19 →
+   11.8.9 and back both pass against the source's fingerprints. Open for
+   DeBrA: restore test for the `mysql` system database (STATUS.md).
+6. Fixed: fixed-string / bracketed version matches in `lint.bats`.
+7. Fixed: missing ShellCheck fails.
+8. Fixed: opted in but not root fails `setup_file` (exit 1).
+9. Fixed: counts in REVIEW-2026-12-06-CODE.md (and KNOWLEDGE, STATUS).
+- OLD.rpm: `tests/package/build-old-rpm.sh` (tag/commit or `git archive`
+  tarball; refuses CRLF archives).
+
+Runs: unit 72/72 (Alma, Debian); integration 17 + 1 skip (Alma, Debian);
+cross-version both ways pass; package 19/19 (Alma).

@@ -6,10 +6,20 @@
 # Run only when asked, as root, on a disposable test host:
 #   OZO_MARIADB_BACKUP_INTEGRATION=1 bats tests/integration
 # It refuses to run unless the host name starts with "ozo-lab-" or the file
-# /etc/ozo-mariadb-backup-test-host exists. It creates and drops the
-# databases ozo_it_main, info, ozo-it-hyphen, x-ozo-it-hyphen, ozo_it_broken
-# and ozo_it_main_restore, and the accounts ozo_it_backup and
-# ozo_it_oldgrant; never run it on a server with real data.
+# /etc/ozo-mariadb-backup-test-host exists. Once opted in, it fails (rather
+# than skips) when not run as root. It creates and drops the databases
+# ozo_it_main, info, ozo-it-hyphen, x-ozo-it-hyphen, ozo_it_broken,
+# ozo_it_main_restore, ozo_it_t5, ozo_it_t6 and ozo_it_xv, and the accounts
+# ozo_it_backup and ozo_it_oldgrant; never run it on a server with real data.
+#
+# Cross-version restore (test 17, DeBrA's design): set OZO_IT_EXPORT_DUMPS=DIR
+# on the source server to copy the main run's dumps and the fixture's
+# fingerprints (DB.fingerprint) to DIR, then OZO_IT_FOREIGN_DUMPS=DIR on the
+# target server to restore them there and compare with the source's
+# fingerprints. (The target's own fixture isn't the reference: a routine keeps
+# the collation_connection it was created with, which is the server default,
+# utf8mb4_general_ci on 10.11 and utf8mb4_uca1400_ai_ci on 11.8.)
+# tests/integration/cross-version.sh does both from a workstation over SSH.
 
 SCRIPT="${OZO_TEST_SCRIPT:-${BATS_TEST_DIRNAME}/../../ozo-mariadb-backup.sh}"
 FINGERPRINT="${BATS_TEST_DIRNAME}/helpers/fingerprint.sh"
@@ -26,9 +36,11 @@ setup_file() {
     then
         skip "integration tests run only with OZO_MARIADB_BACKUP_INTEGRATION=1"
     fi
+    # Opted in but not root: a failure, not a skip, so a run that tested nothing can't pass
     if [[ "${EUID}" -ne 0 ]]
     then
-        skip "integration tests need root"
+        echo "integration tests need root (OZO_MARIADB_BACKUP_INTEGRATION=1 is set)" >&2
+        return 1
     fi
     if [[ "$(hostname)" != ozo-lab-* && ! -e /etc/ozo-mariadb-backup-test-host ]]
     then
@@ -63,6 +75,17 @@ EOF
     local rc=0
     MARIADB_DUMP_CONFIGURATION="${BATS_FILE_TMPDIR}/main.conf" bash "${SCRIPT}" > "${BATS_FILE_TMPDIR}/main.out" 2>&1 || rc=$?
     echo "${rc}" > "${BATS_FILE_TMPDIR}/main.status"
+
+    # Keep the main run's dumps for a cross-version restore on another server
+    if [[ -n "${OZO_IT_EXPORT_DUMPS:-}" ]]
+    then
+        mkdir -p "${OZO_IT_EXPORT_DUMPS}"
+        cp -p "${MAIN_DIR}"/*-mysqldump.sql.bz2 "${OZO_IT_EXPORT_DUMPS}/"
+        for db in "${FIXTURE_DBS[@]}"
+        do
+            cp "${BATS_FILE_TMPDIR}/before/${db}" "${OZO_IT_EXPORT_DUMPS}/${db}.fingerprint"
+        done
+    fi
 }
 
 teardown_file() {
@@ -73,6 +96,9 @@ teardown_file() {
     mariadb <<'EOF' || true
 DROP DATABASE IF EXISTS ozo_it_main;
 DROP DATABASE IF EXISTS ozo_it_main_restore;
+DROP DATABASE IF EXISTS ozo_it_t5;
+DROP DATABASE IF EXISTS ozo_it_t6;
+DROP DATABASE IF EXISTS ozo_it_xv;
 DROP DATABASE IF EXISTS info;
 DROP DATABASE IF EXISTS `ozo-it-hyphen`;
 DROP DATABASE IF EXISTS `x-ozo-it-hyphen`;
@@ -181,16 +207,22 @@ restore() {
     done
 }
 
+# Tests 5 and 6 restore into their own scratch database, so they test a
+# restore whatever ran before them (REVIEW-2026-12-06-TESTS.md finding 1).
 @test "5 (M2): the 4-byte character and the binary column survive the round trip" {
-    run mariadb -N -B -e "SELECT HEX(name), HEX(raw_bytes) FROM ozo_it_main.customer WHERE customer_id = 1"
+    restore ozo_it_main "$(dump_of "${MAIN_DIR}" ozo_it_main)" ozo_it_t5
+    run mariadb -N -B -e "SELECT HEX(name), HEX(raw_bytes) FROM ozo_it_t5.customer WHERE customer_id = 1"
     assert_output $'4269736F6E20F09FA6AC\t00275C0A0D1AFF'
+    mariadb -e 'DROP DATABASE ozo_it_t5'
 }
 
 @test "6 (M1): the trigger and the event exist after the restore" {
-    run mariadb -N -B -e "SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = 'ozo_it_main'"
+    restore ozo_it_main "$(dump_of "${MAIN_DIR}" ozo_it_main)" ozo_it_t6
+    run mariadb -N -B -e "SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = 'ozo_it_t6'"
     assert_output "customer_ai"
-    run mariadb -N -B -e "SELECT EVENT_NAME FROM information_schema.EVENTS WHERE EVENT_SCHEMA = 'ozo_it_main'"
+    run mariadb -N -B -e "SELECT EVENT_NAME FROM information_schema.EVENTS WHERE EVENT_SCHEMA = 'ozo_it_t6'"
     assert_output "e_nightly_noop"
+    mariadb -e 'DROP DATABASE ozo_it_t6'
 }
 
 @test "7: a restore under a scratch name (the documented procedure) matches too" {
@@ -253,7 +285,9 @@ restore() {
     assert_output --partial "lacks global privileges: TRIGGER, EVENT."
 }
 
-@test "13 (M4, MB-3): the password never appears on a command line during a run (sampled)" {
+# Supplementary: sampling can miss a short-lived process. Test 13b and the
+# unit test "MB-3" are the deterministic guards (REVIEW-2026-12-06-TESTS.md finding 3).
+@test "13 (M4, MB-3, supplementary): no process's command line shows the password during a run (sampled every 50 ms)" {
     local dir="${BATS_TEST_TMPDIR}/dumps" pid seen=0 f
     write_config "${BATS_TEST_TMPDIR}/c.conf" "${dir}"
     MARIADB_DUMP_CONFIGURATION="${BATS_TEST_TMPDIR}/c.conf" bash "${SCRIPT}" &
@@ -271,6 +305,28 @@ restore() {
     done
     wait "${pid}"
     [ "${seen}" -eq 0 ]
+}
+
+@test "13b (M4, MB-3): the password is in no argument of any client call (every call recorded)" {
+    local dir="${BATS_TEST_TMPDIR}/dumps" wrap="${BATS_TEST_TMPDIR}/wrap" log="${BATS_TEST_TMPDIR}/argv.raw" tool real
+    mkdir -p "${wrap}"
+    # A wrapper in front of each client program records its arguments, then runs the real one
+    for tool in mariadb mariadb-dump mysql mysqldump my_print_defaults
+    do
+        if real="$(command -v "${tool}")"
+        then
+            printf '#!/bin/bash\nprintf "%%s\\0" "$0" "$@" >> %q\nexec %q "$@"\n' "${log}" "${real}" > "${wrap}/${tool}"
+            chmod 0755 "${wrap}/${tool}"
+        fi
+    done
+    write_config "${BATS_TEST_TMPDIR}/c.conf" "${dir}"
+    run env PATH="${wrap}:${PATH}" bash -c 'umask 022; MARIADB_DUMP_CONFIGURATION="$1" exec bash "$2"' _ "${BATS_TEST_TMPDIR}/c.conf" "${SCRIPT}"
+    assert_success
+    # The wrappers saw the dump calls, so the check below means something
+    run bash -c 'tr "\0" "\n" < "$1" | grep -cE "/(mariadb-dump|mysqldump)$"' _ "${log}"
+    [ "${output}" -ge 1 ]
+    run grep -caF -- "${PASSWORD}" "${log}"
+    assert_output "0"
 }
 
 @test "14 (M4): /root/.my.cnf can't change the account (--defaults-file)" {
@@ -325,4 +381,25 @@ restore() {
     [[ "${listing}" != *.partial* ]]
     [[ "${listing}" != *-ozo_it_main-mysqldump.sql.bz2* ]]
     [[ "${listing}" == *-info-mysqldump.sql.bz2* ]]
+}
+
+@test "17 (DeBrA, cross-version): dumps made on another server version restore here and match the source's fingerprints" {
+    if [[ -z "${OZO_IT_FOREIGN_DUMPS:-}" ]]
+    then
+        skip "set OZO_IT_FOREIGN_DUMPS to a directory of dumps from another server (see tests/integration/cross-version.sh)"
+    fi
+    local db file
+    echo "# dumps from: $(bzip2 -dc "$(dump_of "${OZO_IT_FOREIGN_DUMPS}" ozo_it_main)" | sed -n 's/^-- Server version[[:space:]]*//p')" >&3
+    echo "# restored on: $(mariadb -N -B -e 'SELECT VERSION()')" >&3
+    for db in "${FIXTURE_DBS[@]}"
+    do
+        file="$(dump_of "${OZO_IT_FOREIGN_DUMPS}" "${db}")"
+        [ -n "${file}" ]
+        [ "$(printf '%s\n' "${file}" | grep -c .)" -eq 1 ]
+        [ -f "${OZO_IT_FOREIGN_DUMPS}/${db}.fingerprint" ]
+        restore "${db}" "${file}" ozo_it_xv
+        run diff "${OZO_IT_FOREIGN_DUMPS}/${db}.fingerprint" <(bash "${FINGERPRINT}" ozo_it_xv)
+        assert_success
+    done
+    mariadb -e 'DROP DATABASE ozo_it_xv'
 }

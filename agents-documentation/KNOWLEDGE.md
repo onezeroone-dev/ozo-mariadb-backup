@@ -12,22 +12,69 @@ otherwise. The 1.0.2 findings and their status are in
 - Shared Linux pitfalls (journald tags with spaces, libvirt after install, SSH `restrict` and host keys): `~/Git/Orchestrator/claude/knowledge/linux-pitfalls.md`.
 
 - **Unit tests** (no database; stubs on a private PATH):
-  `bats tests/unit` (60 tests, including `shellcheck`, a version-agreement
-  check and 10 `ozo-rpmbuild.sh` tests in `rpmbuild.bats`). Needs bats with bats-support and bats-assert (`bats_load_library`,
-  found in `/usr/lib/bats` on both lab VMs) and ShellCheck. **Verified**:
-  60/60 on `ozo-lab-alma10` and `ozo-lab-debian13`, 2026-12-06.
+  `bats tests/unit` (72 tests: 58 behaviour tests with stubs, 4 static
+  checks including `shellcheck` and a version-agreement check, and 10
+  `ozo-rpmbuild.sh` tests in `rpmbuild.bats`). Needs bats with bats-support
+  and bats-assert (`bats_load_library`, found in `/usr/lib/bats` on both lab
+  VMs), ShellCheck, **`bzip2`**, GNU `stat` and `touch -d` (without `bzip2`,
+  31 of 60 failed in Contesta's clean container). A missing ShellCheck fails
+  the lint test (it used to skip). **Verified**: 72/72 on `ozo-lab-alma10`
+  and `ozo-lab-debian13`, 2026-12-06; in a clean `debian:13` container as
+  non-root, 72 pass with 1 skip (MB-7 owner test needs root), and without
+  ShellCheck the lint test fails.
 - **Integration and restore tests** (root, real MariaDB, run only when asked):
   `OZO_MARIADB_BACKUP_INTEGRATION=1 bats tests/integration`. Refuses to run
   unless the host name starts with `ozo-lab-` or
   `/etc/ozo-mariadb-backup-test-host` exists. Creates and drops `ozo_it_*`,
   `info`, `ozo-it-hyphen`, `x-ozo-it-hyphen` and the accounts
   `ozo_it_backup`, `ozo_it_oldgrant`; moves `/root/.my.cnf` aside during
-  test 14 and puts it back; mounts a 64 KiB tmpfs in test 16. **Verified**:
-  16/16 on Alma (10.11.19) and Debian (11.8.9), 2026-12-06; databases and
-  accounts gone afterwards.
+  test 14 and puts it back; mounts a 64 KiB tmpfs in test 16. With the
+  variable set but not root, `setup_file` fails (exit 1) instead of skipping;
+  without the variable, or on a host that isn't a test host, it skips. 18
+  tests: tests 5 and 6 restore into their own scratch databases
+  (`ozo_it_t5`, `ozo_it_t6`), so they are order-independent; test 13 samples
+  `/proc` and is supplementary; 13b records every client call's arguments
+  through PATH wrappers and is the deterministic real-server check; 17 is
+  the cross-version restore and skips unless `OZO_IT_FOREIGN_DUMPS` is set.
+  **Verified**: 17 pass + 1 skip (17) on Alma (10.11.19) and Debian
+  (11.8.9), 2026-12-06; databases and accounts gone afterwards. Shown
+  2026-12-06: with the dump charset changed to `utf8` (utf8mb3), test 5 run
+  alone fails; with `--triggers` and `--events` removed, test 6 run alone
+  fails; 13b fails on 1.0.2 (password in `mysqldump`'s arguments).
+- **Cross-version restore** (DeBrA's design, test 17): from the
+  workstation, after syncing the repo to both VMs,
+  `sh tests/integration/cross-version.sh ozo-lab-alma10 ozo-lab-debian13`.
+  It runs test 1 on the source with `OZO_IT_EXPORT_DUMPS` (keeps the dumps
+  and the fixture's fingerprints), copies them through the workstation, and
+  runs test 17 on the target with `OZO_IT_FOREIGN_DUMPS`. **Verified**
+  2026-12-06: 10.11.19 → 11.8.9 and 11.8.9 → 10.11.19 both pass.
+  The reference is the **source's** fingerprint: a routine keeps the
+  `collation_connection` it was created with (the server's utf8mb4 default:
+  `utf8mb4_general_ci` on 10.11, `utf8mb4_uca1400_ai_ci` on 11.8), so a
+  restored routine differs from the same fixture loaded natively on the
+  other version. Tables, data, triggers, views and events matched either
+  way. **Verified** (first run compared with the target's own fixture and
+  failed on exactly those two routine lines).
 - **Package test** (EL VM, root): `bash tests/package/rpm-lifecycle.sh
   OLD.rpm NEW.rpm`. Installs, upgrades and removes; leaves the package
-  removed. **Verified**: 19/19 on Alma 10, 1.0.2 → 1.1.0.
+  removed. **Verified**: 19/19 on Alma 10, 1.0.2 → 1.1.0 (2026-12-06,
+  OLD.rpm built with `build-old-rpm.sh`).
+- **Getting OLD.rpm:** `bash tests/package/build-old-rpm.sh REF|ARCHIVE
+  OUTDIR` builds an older release unsigned from its own commit and spec, in
+  a private scratch `_topdir`. In a clone, pass the tag or commit (`v1.0.2`;
+  Contesta used `652a241`, whose shipped files are identical); the lab copy
+  has no `.git`, so on the workstation run
+  `git -c core.autocrlf=false archive --format=tar.gz --prefix=old/ -o
+  old.tar.gz v1.0.2`, `scp` it to the VM and pass the file. **Verified**
+  2026-12-06 on Alma: archive and ref modes give byte-identical 1.0.2 RPMs;
+  a bad source exits 1.
+- **Pitfall: `git archive` on Windows applies `core.autocrlf`.** The
+  workstation has `core.autocrlf=true`; `v1.0.2` has no `.gitattributes`, so
+  its archive came out with CRLF files (`Name: ...\r`, which broke the
+  Source0 name; a CRLF script in the RPM would be broken too). 652a241 has
+  `.gitattributes` (LF) and was fine. Always `git -c core.autocrlf=false
+  archive`; `build-old-rpm.sh` does so itself and refuses a CRLF archive.
+  **Verified** 2026-12-06.
 - From the workstation: `sh ~/Git/Orchestrator/claude/labs/ozo-lab-sync.sh
   ~/Git/Orchestrator/ozo-mariadb-backup ozo-lab-alma10`, then
   `ssh ozo-lab-alma10 'cd /root/work/ozo-mariadb-backup && bats tests/unit'`.
@@ -47,8 +94,9 @@ otherwise. The 1.0.2 findings and their status are in
   Before 2026-12-06 this repo's script differed: `OZO_RPMBUILD_SIGN=0`
   (now `OZO_RPMBUILD_NOSIGN=1`), `_topdir` passed only when overridden, the
   RPM path built from `.el<rhel>` instead of `%{dist}`, and it had to be run
-  from its own directory. The 1.0.2 RPM built for upgrade tests is at
-  `/root/work/ozo-mariadb-backup-rpm/top/RPMS/noarch/` on Alma (disposable).
+  from its own directory. Build the 1.0.2 RPM for upgrade tests with
+  `tests/package/build-old-rpm.sh` (see "Getting OLD.rpm" above); don't
+  rely on a leftover copy on a lab VM.
 - **Showing a test fails on 1.0.2:** make a copy of 1.0.2 with only the two
   testability changes (config path `${MARIADB_DUMP_CONFIGURATION:-...}`, and
   the main block wrapped in `main` behind a `BASH_SOURCE` guard), then run

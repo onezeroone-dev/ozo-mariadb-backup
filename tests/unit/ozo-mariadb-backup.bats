@@ -455,6 +455,141 @@ setup() {
     [ ! -e "${DUMP_DIR}/20000102-000000-alpha-mysqldump.sql.bz2" ]
 }
 
+# --- Error paths (Contesta's test audit, REVIEW-2026-12-06-TESTS.md finding 4) ---
+
+@test "a user name or password with a line break is refused" {
+    write_config "MARIADB_DUMP_PASS=\$'two\nlines'"
+    export STUB_DATABASES=alpha
+    run_script
+    assert_failure 1
+    run logged err
+    assert_line "MARIADB_DUMP_USER and MARIADB_DUMP_PASS must not contain a line break."
+    [ ! -e "${STUB_DIR}/dumped.log" ]
+}
+
+@test "M4 mode 2: a MARIADB_DUMP_OPTION_FILE that doesn't exist is refused" {
+    write_config "MARIADB_DUMP_OPTION_FILE=\"${BATS_TEST_TMPDIR}/missing.cnf\""
+    export STUB_DATABASES=alpha
+    run_script
+    assert_failure 1
+    run logged err
+    assert_line "MARIADB_DUMP_OPTION_FILE ${BATS_TEST_TMPDIR}/missing.cnf does not exist."
+    [ ! -e "${STUB_DIR}/dumped.log" ]
+}
+
+@test "an unset MARIADB_DUMP_DIR is refused" {
+    write_config 'MARIADB_DUMP_DIR=""'
+    export STUB_DATABASES=alpha
+    run_script
+    assert_failure 1
+    run logged err
+    assert_line "User-defined variable MARIADB_DUMP_DIR is not set."
+    assert_line "Configuration did not validate"
+    [ ! -e "${STUB_DIR}/dumped.log" ]
+}
+
+@test "a dump directory that can't be created fails the run" {
+    touch "${BATS_TEST_TMPDIR}/afile"
+    write_config "MARIADB_DUMP_DIR=\"${BATS_TEST_TMPDIR}/afile/dumps\""
+    export STUB_DATABASES=alpha
+    run_script
+    assert_failure 1
+    run logged err
+    assert_line "Output directory not found and could not be created"
+    [ ! -e "${STUB_DIR}/dumped.log" ]
+}
+
+@test "no client programs at all fails the run" {
+    rm -f "${STUB_BIN}/mariadb" "${STUB_BIN}/mariadb-dump" "${STUB_BIN}/mysql" "${STUB_BIN}/mysqldump"
+    export STUB_DATABASES=alpha
+    run_script
+    assert_failure 1
+    run logged err
+    assert_line "Missing mariadb and mariadb-dump (or mysql and mysqldump) binaries."
+}
+
+@test "a missing required program (tail) fails the run" {
+    rm -f "${SYS_BIN}/tail"
+    export STUB_DATABASES=alpha
+    run_script
+    assert_failure 1
+    run logged err
+    assert_line "Missing tail binary."
+    [ ! -e "${STUB_DIR}/dumped.log" ]
+}
+
+@test "no databases found is a warning and exits 1" {
+    unset STUB_DATABASES
+    run_script
+    assert_failure 1
+    run logged warning
+    assert_line "No databases found."
+    run logged err
+    assert_line "Finished MariaDB Backup with errors."
+}
+
+@test "a client's error output is logged up to 20 lines, then '(further lines omitted)'" {
+    export STUB_DATABASES=alpha
+    write_stub mariadb-dump 'for ((i = 1; i <= 25; i++)); do echo "problem ${i}" >&2; done; exit 2'
+    run_script
+    assert_failure 1
+    run logged err
+    assert_line "mariadb-dump (alpha): problem 1"
+    assert_line "mariadb-dump (alpha): problem 20"
+    refute_line "mariadb-dump (alpha): problem 21"
+    assert_line "mariadb-dump (alpha): (further lines omitted)"
+}
+
+@test "S3: a dump exactly MARIADB_DUMP_KEEP_DAYS days old is kept, one day older is deleted" {
+    export STUB_DATABASES=alpha
+    mkdir -p "${DUMP_DIR}"
+    touch -d '72 hours ago' "${DUMP_DIR}/20000101-000000-alpha-mysqldump.sql.bz2"
+    touch -d '96 hours ago' "${DUMP_DIR}/20000102-000000-alpha-mysqldump.sql.bz2"
+    run_script
+    assert_success
+    [ -f "${DUMP_DIR}/20000101-000000-alpha-mysqldump.sql.bz2" ]
+    [ ! -e "${DUMP_DIR}/20000102-000000-alpha-mysqldump.sql.bz2" ]
+}
+
+@test "S3: MARIADB_DUMP_KEEP_DAYS=0 deletes dumps a day old or more and keeps today's" {
+    write_config 'MARIADB_DUMP_KEEP_DAYS=0'
+    export STUB_DATABASES=alpha
+    mkdir -p "${DUMP_DIR}"
+    touch -d '12 hours ago' "${DUMP_DIR}/20000101-000000-alpha-mysqldump.sql.bz2"
+    touch -d '25 hours ago' "${DUMP_DIR}/20000102-000000-alpha-mysqldump.sql.bz2"
+    run_script
+    assert_success
+    [ -f "${DUMP_DIR}/20000101-000000-alpha-mysqldump.sql.bz2" ]
+    [ ! -e "${DUMP_DIR}/20000102-000000-alpha-mysqldump.sql.bz2" ]
+    run bash -c 'ls "$1" | grep -c -- "-alpha-mysqldump.sql.bz2$"' _ "${DUMP_DIR}"
+    assert_output "2"
+}
+
+@test "S5: a failed non-InnoDB query gives no warning and doesn't fail the run" {
+    export STUB_DATABASES=alpha
+    export STUB_NONTX=$'alpha\tlegacy (Aria)'
+    export STUB_NONTX_RC=1
+    run_script
+    assert_success
+    run logged warning
+    refute_output --partial "not InnoDB"
+    [ -n "$(ls "${DUMP_DIR}")" ]
+}
+
+@test "MB-1: existing dumps that can't be made private fail the run before any dump" {
+    export STUB_DATABASES=alpha
+    mkdir -p "${DUMP_DIR}"
+    touch "${DUMP_DIR}/20000101-000000-alpha-mysqldump.sql.bz2"
+    chmod 0644 "${DUMP_DIR}/20000101-000000-alpha-mysqldump.sql.bz2"
+    write_stub chmod 'case "$*" in *go-rwx*) exit 1 ;; esac; exec "'"${SYS_BIN}"'/chmod" "$@"'
+    run_script
+    assert_failure 1
+    run logged err
+    assert_line "Could not remove group and other permissions from existing dump files in ${DUMP_DIR}."
+    assert_line "Output directory not found and could not be created"
+    [ ! -e "${STUB_DIR}/dumped.log" ]
+}
+
 # --- Helper functions -------------------------------------------------------
 
 @test "ozo-option-value quotes and escapes backslashes and double quotes" {

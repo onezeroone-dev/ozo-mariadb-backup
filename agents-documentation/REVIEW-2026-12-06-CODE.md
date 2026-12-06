@@ -45,11 +45,16 @@ rpmlint 2.8.0, bats 1.11.1) and `ozo-lab-debian13` (Debian 13, MariaDB
 
 ## Tests (none existed; CRITICAL under the testing standard)
 
-- `bats tests/unit`: 50 tests (46 behaviour with stubs, 4 static checks
-  including `shellcheck`). **Alma 50/50 pass, Debian 50/50 pass.**
+- `bats tests/unit`: 50 tests when this review was written (46 behaviour
+  with stubs, 4 static checks including `shellcheck`). **Alma 50/50 pass,
+  Debian 50/50 pass.** Now 72 (10 `rpmbuild.bats` tests in the pre-audit
+  pass, 12 error-path tests after Contesta's audit); 72/72 on both,
+  2026-12-06.
 - `OZO_MARIADB_BACKUP_INTEGRATION=1 bats tests/integration`: DeBrA's 16
   restore tests plus 15b (operator option file). **Alma (10.11.19) 16/16
-  pass, Debian (11.8.9) 16/16 pass.**
+  pass, Debian (11.8.9) 16/16 pass.** Now 18 (13b and the cross-version
+  test 17, after Contesta's audit): 17 pass + 1 skip (17) on both,
+  2026-12-06; test 17 passes both ways through `cross-version.sh`.
 - `bash tests/package/rpm-lifecycle.sh OLD.rpm NEW.rpm`: 19 checks, Alma 10,
   **19/19 pass** (1.0.2 → 1.1.0).
 - **Fail-first:** run against 1.0.2 with only the two testability changes

@@ -17,6 +17,7 @@
 #   STUB_PRIVILEGES      newline-separated global privileges of the account
 #   STUB_PRIV_RC         if set, the privilege query fails with this status
 #   STUB_NONTX           tab-separated "schema<TAB>tables" lines
+#   STUB_NONTX_RC        if set, the non-InnoDB table query fails with this status
 #   STUB_DUMP_FAIL       newline-separated databases whose dump fails (exit 2)
 #   STUB_DUMP_NOTRAILER  newline-separated databases dumped without the trailer
 #   STUB_SYSTEMCTL_RC    exit status of "systemctl is-active" (default 0)
@@ -106,6 +107,7 @@ case "${all}" in
         printf "%s\n" "${STUB_PRIVILEGES-$(printf "USAGE\nSELECT\nRELOAD\nSHOW VIEW\nEVENT\nTRIGGER")}"
         ;;
     *information_schema.TABLES*)
+        if [ -n "${STUB_NONTX_RC:-}" ]; then echo "ERROR 1142 denied" >&2; exit "${STUB_NONTX_RC}"; fi
         if [ -n "${STUB_NONTX:-}" ]; then printf "%s\n" "${STUB_NONTX}"; fi
         ;;
 esac
