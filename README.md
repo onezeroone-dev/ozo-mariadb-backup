@@ -161,13 +161,15 @@ The integration and restore tests need `root` and a disposable MariaDB server. T
 OZO_MARIADB_BACKUP_INTEGRATION=1 bats tests/integration
 ```
 
-With the variable set, the suite fails if it isn't run as `root`. Test 17 restores dumps made on another server version and is skipped in a normal run. To run it, sync the repository to `/root/work/ozo-mariadb-backup` on two disposable test servers, then run this from a machine that can reach both as `root` over SSH:
+With the variable set, the tests fail if they aren't run as `root`, instead of skipping, so a run that tested nothing can't pass.
+
+Test 17 (cross-version restore) restores dumps made on another MariaDB server version, and is skipped in a normal run. To run it, copy the repository to `/root/work/ozo-mariadb-backup` on two disposable test servers with different MariaDB versions. Then run this from a machine that can reach both as `root` over SSH; `SOURCE_HOST` makes the dumps and `TARGET_HOST` restores them:
 
 ```bash
 sh tests/integration/cross-version.sh SOURCE_HOST TARGET_HOST
 ```
 
-The package test installs, upgrades and removes the RPM on a disposable Enterprise Linux machine:
+The package test installs, upgrades and removes the RPM, as `root`, on a disposable Enterprise Linux machine where `ozo-mariadb-backup` isn't installed:
 
 ```bash
 bash tests/package/rpm-lifecycle.sh OLD.rpm NEW.rpm
@@ -179,7 +181,7 @@ bash tests/package/rpm-lifecycle.sh OLD.rpm NEW.rpm
 bash tests/package/build-old-rpm.sh v1.0.2 /var/tmp/old-rpm
 ```
 
-Here `v1.0.2` is the tag of version 1.0.2. If the test machine has no clone, make an archive where there is one, copy it over and pass its path instead of the tag. On Windows, keep `core.autocrlf=false` as shown, or Git gives the archive CRLF line endings and the script refuses it:
+Here `v1.0.2` is the tag of version 1.0.2. If the test machine has no clone, make an archive in a clone elsewhere, copy it to the test machine and pass its path instead of the tag. On Windows, keep `core.autocrlf=false` as shown, or Git gives the archive CRLF line endings and the script refuses it:
 
 ```bash
 git -c core.autocrlf=false archive --format=tar.gz --prefix=old/ -o old.tar.gz v1.0.2
