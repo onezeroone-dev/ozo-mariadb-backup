@@ -28,3 +28,19 @@ supersedes the old one, and note that in the old entry.
   interim stopgaps are needed.
 - **Revisit if:** A fix changes what operators see in a way the human hasn't
   approved; raise it rather than shipping it.
+
+## D3: Compatible choices on DeBrA's operator-visible findings (2026-12-06)
+
+- **Decision (the consultant, under D2's "best educated guess"):**
+  - The privilege preflight (DeBrA M1) **warns** and names the `GRANT` to run;
+    it doesn't fail the run. Dumps still go ahead.
+  - `--flush-logs` (DeBrA S2) **stays**, so binlog rotation at backup time
+    is unchanged.
+  - Password authentication stays the default; socket authentication and an
+    operator-managed option file are opt-in settings (DeBrA M4 modes 2 and 3).
+    New settings make this a minor version bump.
+- **Alternatives:** fail on missing privileges; drop `--flush-logs`; make
+  socket authentication the default for new installs (DeBrA's preference).
+- **Why:** Backwards compatibility. Each alternative changes what existing
+  operators see, and the human hasn't approved that.
+- **Revisit if:** The human prefers any alternative; each one is a small change.
