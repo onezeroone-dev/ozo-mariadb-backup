@@ -130,3 +130,51 @@ Script unchanged; uncommitted on `development`. Not yet re-audited by Contesta.
 
 Runs: unit 72/72 (Alma, Debian); integration 17 + 1 skip (Alma, Debian);
 cross-version both ways pass; package 19/19 (Alma).
+
+## Final run (Contesta, 2026-12-06)
+
+Branch `development` at `4b0a3bc`, working tree clean. Re-audit of the
+follow-up above (committed in `01bce41`; script unchanged).
+
+**Verdict: Green and sound.** Every suite passed on both lab VMs and in the
+clean container; tests 5 and 6 now prove the round trip on their own, 13b
+catches a password in argv that test 13 misses, and the cross-version
+restore passes both ways.
+
+| Suite | Command | Host | Exit | Result |
+|---|---|---|---|---|
+| Unit | `bats tests/unit` (root) | `ozo-lab-alma10` | 0 | 72/72, 0 skip |
+| Unit | `bats tests/unit` (root) | `ozo-lab-debian13` | 0 | 72/72, 0 skip |
+| Unit, clean machine | `bats tests/unit` as non-root in `debian:13` (README's list: bats, helpers, shellcheck, bzip2) | podman on Alma | 0 | 72 ok, 1 skip (MB-7, needs root; expected) |
+| Integration/restore | `OZO_MARIADB_BACKUP_INTEGRATION=1 bats tests/integration` | Alma (10.11.19) | 0 | 17/17 + 1 skip (17, needs foreign dumps) |
+| Integration/restore | same | Debian (11.8.9) | 0 | 17/17 + 1 skip (17) |
+| Integration, opted in as `nobody` | same | Alma | 1 | `setup_file` fails, 0 skip (as intended) |
+| Cross-version | `sh tests/integration/cross-version.sh ozo-lab-alma10 ozo-lab-debian13` (workstation) | 10.11.19 → 11.8.9 | 0 | test 1 ok, test 17 ok |
+| Cross-version | `sh tests/integration/cross-version.sh ozo-lab-debian13 ozo-lab-alma10` | 11.8.9 → 10.11.19 | 0 | test 1 ok, test 17 ok |
+| Package | `build-old-rpm.sh <v1.0.2 archive, core.autocrlf=false> OUT`, test build of 1.1.0, `bash tests/package/rpm-lifecycle.sh OLD NEW` | Alma | 0 | 19/19 PASS, package left removed |
+
+Mutation checks (scratch copies on Alma, via `OZO_TEST_SCRIPT`, each test
+run alone with `-f`):
+
+- Unchanged: tests 5 and 6 each pass alone (finding 1 fixed).
+- `--default-character-set=utf8`: test 5 alone fails (`F09FA6AC` became
+  `3F`). Test 6 passes, as it should.
+- `--skip-triggers`: test 6 alone fails (`customer_ai` missing).
+- `--events` not added: test 6 alone fails (`e_nightly_noop` missing).
+- Password added to the dump's arguments: **13b fails** (password found);
+  **test 13 (sampled) still passes**. That confirms finding 3: 13 is
+  supplementary only, as it is now labelled.
+
+Remaining (none blocks):
+
+1. **Note:** the follow-up says test 6 fails with `--triggers` and
+   `--events` removed. True, but only because of the events: mariadb-dump
+   dumps triggers by default, so removing `--triggers` changes nothing. The
+   trigger half is proven with `--skip-triggers` (above). Wording in
+   KNOWLEDGE.md ("with `--triggers` and `--events` removed, test 6 run alone
+   fails") could say so. Linny.
+2. **Open, carried:** DeBrA to confirm the change to tests 5 and 6, and the
+   `mysql` system-database restore test (STATUS.md).
+
+Lab left as found: only the system databases and `mariadb.sys`, `mysql`,
+`root` accounts on both VMs; no `/root/.my.cnf`; no package installed.
