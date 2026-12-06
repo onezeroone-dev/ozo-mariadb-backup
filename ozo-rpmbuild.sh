@@ -10,6 +10,10 @@
 #   OZO_RPMBUILD_SIGN=0  skip "rpm --addsign" (unsigned test build).
 #
 # Exit status: 0 on success, 1 on any failure.
+#
+# Copyright  : Copyright (C) 2023-2026 Andy Lievertz
+# License    : GNU General Public License, version 2 only (GPL-2.0-only). This program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License version 2 as published by the Free Software Foundation. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the LICENSE file or https://www.gnu.org/licenses/old-licenses/gpl-2.0.html for details.
+# SPDX-License-Identifier: GPL-2.0-only
 set -euo pipefail
 
 # Set variables

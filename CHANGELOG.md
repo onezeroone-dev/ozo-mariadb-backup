@@ -12,8 +12,18 @@
 Existing configurations (`MARIADB_DUMP_USER` and `MARIADB_DUMP_PASS`), the
 cron schedule, the dump directory and the dump file names keep working.
 
-**Security fixes** (anyone running 1.0.x should upgrade, then change the
-backup account's password, because earlier versions exposed it):
+**Security fixes.** In 1.0.x, any local user on the database server could read
+the backup account's password (in the configuration file and on the command
+line) and the dump files, which hold every database and every database
+account's password hash. Everyone running 1.0.x should upgrade, then:
+
+- change the backup account's password;
+- if people you don't fully trust have accounts on the server, also change the
+  passwords of the database accounts in the dumps;
+- check the permissions of any copies of old dumps kept elsewhere, because the
+  upgrade only changes files in the dump directory.
+
+The changes:
 
 - `/etc/ozo-mariadb-backup.conf` is installed mode 0600 and marked
   `%config(noreplace)`. Earlier versions installed it world-readable, and an
