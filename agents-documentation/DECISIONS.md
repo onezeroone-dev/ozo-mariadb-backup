@@ -44,3 +44,4 @@ supersedes the old one, and note that in the old entry.
 - **Why:** Backwards compatibility. Each alternative changes what existing
   operators see, and the human hasn't approved that.
 - **Revisit if:** The human prefers any alternative; each one is a small change.
+- **Confirmed:** The human reviewed and approved these choices on 2026-12-06.
