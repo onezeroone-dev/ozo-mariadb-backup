@@ -2,6 +2,14 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-07, later (the human's answers to the open questions; consultant's handoff)
+
+Agents: the consultant (coordination, commits, package reruns), DeBrA (D6-D8, restore-test confirmations, missing test), Commela (docs pass, 2.0.0 renumbering), Contesta (audit and official run).
+
+- Done: the human's decisions D5-D9 (log tag; socket auth default with password kept; dump directory 0700; flock; 2.0.0); draft advisory GHSA-qcr8-8333-cvhp.
+- Contesta: Green and sound (unit 90, integration 21+1 skip on 10.11 and 11.8, cross-version both ways, package 19/19); DeBrA added her missing test (unit 91); package rerun after the renumbering 19/19.
+- Nothing merged or released; open questions for the human are in STATUS.md.
+
 ## 2026-12-07 (the human's cross-repo decisions)
 
 Agents: the consultant (changes, commits), Contesta (audit and official run).

@@ -39,9 +39,10 @@ setup() {
 @test "the shipped configuration file is valid Bash and sets every setting" {
     run bash -n "${ROOT}/ozo-mariadb-backup.conf"
     assert_success
-    run bash -c 'set -u; source "$1"; printf "%s|" "$MARIADB_DUMP_USER" "$MARIADB_DUMP_PASS" "$MARIADB_DUMP_DIR" "$MARIADB_DUMP_SKIP_DB" "$MARIADB_DUMP_KEEP_DAYS"' _ "${ROOT}/ozo-mariadb-backup.conf"
+    # Socket authentication is the default for new installations (D6): no user or password is set
+    run bash -c 'set -u; source "$1"; printf "%s|" "$MARIADB_DUMP_AUTH" "${MARIADB_DUMP_USER-unset}" "${MARIADB_DUMP_PASS-unset}" "$MARIADB_DUMP_DIR" "$MARIADB_DUMP_SKIP_DB" "$MARIADB_DUMP_KEEP_DAYS"' _ "${ROOT}/ozo-mariadb-backup.conf"
     assert_success
-    assert_output 'mysql-backup|****************|/var/lib/mysql-dump|information_schema performance_schema sys|3|'
+    assert_output 'socket|unset|unset|/var/lib/mysql-dump|information_schema performance_schema sys|3|'
 }
 
 @test "the cron file still runs the script daily at 04:00 as root" {

@@ -11,7 +11,7 @@ set -euo pipefail
 
 # Set variables
 NAME="ozo-mariadb-backup"
-VERSION="1.1.0"
+VERSION="2.0.0"
 ARCH="noarch"
 OSRELE="$(rpm -E '%{?rhel}')"
 DIST="$(rpm -E '%{?dist}')"

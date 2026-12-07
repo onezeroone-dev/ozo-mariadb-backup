@@ -192,13 +192,113 @@ setup() {
     refute_line 'password="x"'
 }
 
-@test "M4 mode 3: MARIADB_DUMP_AUTH=socket connects as root with no password and needs no user or password settings" {
+@test "M4 mode 3: MARIADB_DUMP_AUTH=socket connects as root over the socket with no password and needs no user or password settings" {
     write_config 'MARIADB_DUMP_AUTH="socket"' 'MARIADB_DUMP_USER=""' 'MARIADB_DUMP_PASS=""'
     export STUB_DATABASES=alpha
     run_script
     assert_success
     run cat "${STUB_DIR}/optfile.last"
-    assert_output $'[client]\nuser=root'
+    assert_output $'[client]\nuser="root"\nprotocol=socket'
+}
+
+# --- Authentication default (decided by the human, 2026-12-07) --------------
+
+@test "D6: with MARIADB_DUMP_AUTH unset and no user or password, socket authentication is used" {
+    write_config 'MARIADB_DUMP_USER=""' 'MARIADB_DUMP_PASS=""'
+    export STUB_DATABASES=alpha
+    run_script
+    assert_success
+    run cat "${STUB_DIR}/optfile.last"
+    assert_output $'[client]\nuser="root"\nprotocol=socket'
+    run logged err
+    assert_output ""
+}
+
+@test "D6: with MARIADB_DUMP_AUTH unset, a 1.0.x configuration (user and password set) keeps password authentication" {
+    # write_config writes a 1.0.x-style configuration: user and password, no MARIADB_DUMP_AUTH
+    run grep -c MARIADB_DUMP_AUTH "${CONFIG}"
+    assert_output "0"
+    export STUB_DATABASES=alpha
+    run_script
+    assert_success
+    run cat "${STUB_DIR}/optfile.last"
+    assert_line 'user="mysql-backup"'
+    assert_line 'password="S3cr3tTok"'
+    refute_line 'protocol=socket'
+}
+
+@test "D6: with MARIADB_DUMP_AUTH unset, a user name without a password is still password mode and refused" {
+    write_config 'MARIADB_DUMP_PASS=""'
+    run_script
+    assert_failure 1
+    run logged err
+    assert_line "User-defined variable MARIADB_DUMP_PASS is not set."
+}
+
+@test "D6: with MARIADB_DUMP_AUTH unset, a password without a user name is still password mode and refused, not socket mode" {
+    write_config 'MARIADB_DUMP_USER=""'
+    export STUB_DATABASES=alpha
+    run_script
+    assert_failure 1
+    run logged err
+    assert_line "User-defined variable MARIADB_DUMP_USER is not set."
+    if [[ -e "${STUB_DIR}/optfile.last" ]]
+    then
+        run grep -c 'protocol=socket' "${STUB_DIR}/optfile.last"
+        assert_output "0"
+    fi
+}
+
+@test "D6: MARIADB_DUMP_AUTH=password is honoured explicitly" {
+    write_config 'MARIADB_DUMP_AUTH="password"'
+    export STUB_DATABASES=alpha
+    run_script
+    assert_success
+    run cat "${STUB_DIR}/optfile.last"
+    assert_line 'password="S3cr3tTok"'
+}
+
+@test "D6: MARIADB_DUMP_SOCKET_USER names the socket account" {
+    write_config 'MARIADB_DUMP_AUTH="socket"' 'MARIADB_DUMP_USER=""' 'MARIADB_DUMP_PASS=""' 'MARIADB_DUMP_SOCKET_USER="ozo-mariadb-backup"'
+    export STUB_DATABASES=alpha
+    run_script
+    assert_success
+    run cat "${STUB_DIR}/optfile.last"
+    assert_output $'[client]\nuser="ozo-mariadb-backup"\nprotocol=socket'
+}
+
+@test "D6: socket mode keeps the system socket path but not a host, port or protocol that would leave the socket" {
+    write_stub my_print_defaults 'printf "%s\n" "--user=intruder" "--host=127.0.0.1" "--port=3307" "--protocol=tcp" "--socket=/run/odd dir/mysql.sock"'
+    write_config 'MARIADB_DUMP_AUTH="socket"'
+    export STUB_DATABASES=alpha
+    run_script
+    assert_success
+    run cat "${STUB_DIR}/optfile.last"
+    assert_output $'[client]\nuser="root"\nprotocol=socket\nsocket="/run/odd dir/mysql.sock"'
+}
+
+@test "D6: socket mode with a password still set warns that the password is unused, and never writes it" {
+    write_config 'MARIADB_DUMP_AUTH="socket"'
+    export STUB_DATABASES=alpha
+    run_script
+    assert_success
+    run logged warning
+    assert_line --partial "MARIADB_DUMP_PASS is set but not used with socket authentication"
+    run grep -c S3cr3tTok "${STUB_DIR}/optfile.last"
+    assert_output "0"
+}
+
+@test "D6: the shipped configuration uses socket authentication" {
+    cp "${BATS_TEST_DIRNAME}/../../ozo-mariadb-backup.conf" "${CONFIG}"
+    sed -i "s|^MARIADB_DUMP_DIR=.*|MARIADB_DUMP_DIR=\"${DUMP_DIR}\"|" "${CONFIG}"
+    chmod 0600 "${CONFIG}"
+    export STUB_DATABASES=alpha
+    run_script
+    assert_success
+    run cat "${STUB_DIR}/optfile.last"
+    assert_output $'[client]\nuser="root"\nprotocol=socket'
+    run logged warning
+    refute_output --partial "MARIADB_DUMP_PASS"
 }
 
 @test "M4 mode 2: MARIADB_DUMP_OPTION_FILE is passed as --defaults-file and needs no user or password settings" {
@@ -304,16 +404,114 @@ setup() {
     assert_output $'600\n600'
 }
 
-@test "MB-1: an existing open dump directory is warned about, not changed" {
+@test "D7: an existing open dump directory holding only dumps is made 0700, with a warning" {
+    export STUB_DATABASES=alpha
+    mkdir -p "${DUMP_DIR}/lost+found"
+    touch "${DUMP_DIR}/20261201-040000-old-mysqldump.sql.bz2"
+    chmod 0755 "${DUMP_DIR}"
+    run_script
+    assert_success
+    run stat -c %a "${DUMP_DIR}"
+    assert_output "700"
+    run logged warning
+    assert_line "Dump directory ${DUMP_DIR} was accessible to other users (mode 755); changed it to mode 0700."
+}
+
+@test "D7: an empty open dump directory is made 0700" {
     export STUB_DATABASES=alpha
     mkdir -p "${DUMP_DIR}"
+    chmod 0750 "${DUMP_DIR}"
+    run_script
+    assert_success
+    run stat -c %a "${DUMP_DIR}"
+    assert_output "700"
+}
+
+@test "D7: an open dump directory holding other files may be shared and is warned about, not changed" {
+    export STUB_DATABASES=alpha
+    mkdir -p "${DUMP_DIR}"
+    touch "${DUMP_DIR}/someone-elses-file"
     chmod 0755 "${DUMP_DIR}"
     run_script
     assert_success
     run stat -c %a "${DUMP_DIR}"
     assert_output "755"
     run logged warning
-    assert_line --partial "is accessible to other users (mode 755)"
+    assert_line --partial "is accessible to other users (mode 755) and holds other files, so it was not changed"
+}
+
+@test "D7: a sticky open dump directory (such as /tmp) is not changed" {
+    export STUB_DATABASES=alpha
+    mkdir -p "${DUMP_DIR}"
+    chmod 1777 "${DUMP_DIR}"
+    run_script
+    assert_success
+    run stat -c %a "${DUMP_DIR}"
+    assert_output "1777"
+    run logged warning
+    assert_line --partial "so it was not changed"
+}
+
+@test "D7: a dump directory that can't be made 0700 is a warning, and the dumps still run" {
+    export STUB_DATABASES=alpha
+    mkdir -p "${DUMP_DIR}"
+    chmod 0755 "${DUMP_DIR}"
+    write_stub chmod 'case "$*" in *0700*) exit 1 ;; esac; exec "'"${SYS_BIN}"'/chmod" "$@"'
+    run_script
+    assert_success
+    run logged warning
+    assert_line "Dump directory ${DUMP_DIR} is accessible to other users (mode 755) and could not be changed to mode 0700; dump files are kept private."
+    [ -s "${STUB_DIR}/dumped.log" ]
+}
+
+# --- Overlapping runs (decided by the human, 2026-12-07) --------------------
+
+@test "D8: a second run while the lock is held exits 1, logs an error and dumps nothing" {
+    export STUB_DATABASES=alpha
+    exec 8>> "${LOCK_FILE}"
+    flock -n 8
+    run_script
+    exec 8>&-
+    assert_failure 1
+    run logged err
+    assert_line "Another OZO MariaDB Backup run is in progress (lock ${LOCK_FILE} is held); not starting."
+    [ ! -e "${STUB_DIR}/dumped.log" ]
+    [ -z "$(ls -A "${TEST_TMP}")" ]
+}
+
+@test "D8: the lock is released when a run ends, so the next run proceeds" {
+    export STUB_DATABASES=alpha
+    run_script
+    assert_success
+    run flock -n "${LOCK_FILE}" true
+    assert_success
+    run_script
+    assert_success
+}
+
+@test "D8: a lock file that can't be opened exits 1 and dumps nothing" {
+    export STUB_DATABASES=alpha
+    LOCK_FILE="${BATS_TEST_TMPDIR}/no-such-dir/ozo-mariadb-backup.lock"
+    run_script
+    assert_failure 1
+    run logged err
+    assert_line "Unable to open lock file ${LOCK_FILE}."
+    [ ! -e "${STUB_DIR}/dumped.log" ]
+}
+
+@test "D8: a missing flock exits 1 and dumps nothing" {
+    rm -f "${SYS_BIN}/flock"
+    export STUB_DATABASES=alpha
+    run_script
+    assert_failure 1
+    run logged err
+    assert_line "Missing flock binary."
+    [ ! -e "${STUB_DIR}/dumped.log" ]
+}
+
+@test "D8: the default lock file is /run/lock/ozo-mariadb-backup.lock and only an environment override changes it" {
+    run bash -c 'unset OZO_MARIADB_BACKUP_LOCKFILE; source "$1"; printf "%s" "${LOCK_FILE}"' _ "${SCRIPT}"
+    assert_output "/run/lock/ozo-mariadb-backup.lock"
 }
 
 # --- Dump options (DeBrA M1, M2, S1; D3) ------------------------------------

@@ -1,7 +1,7 @@
 # Security policy
 
 ## Supported versions
-Only the latest release of OZO MariaDB Backup gets security fixes. Versions before 1.1.0 have known security problems that 1.1.0 fixes; see the [change log](CHANGELOG.md).
+Only the latest release of OZO MariaDB Backup gets security fixes. Versions before 2.0.0 have known security problems that 2.0.0 fixes; see the [change log](CHANGELOG.md).
 
 ## Reporting a vulnerability
 Please report security problems privately, not in a public issue:

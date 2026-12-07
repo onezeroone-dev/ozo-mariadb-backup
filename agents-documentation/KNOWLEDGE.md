@@ -3,7 +3,7 @@
 Labels: **Verified** (observed or tested, with evidence) · **Inferred**
 (reasoned, not tested) · **Hypothesis** (to be tested)
 
-Line numbers refer to `ozo-mariadb-backup.sh` 1.1.0 unless "1.0.2:" says
+Line numbers refer to `ozo-mariadb-backup.sh` 2.0.0 unless "1.0.2:" says
 otherwise. The 1.0.2 findings and their status are in
 [REVIEW-2026-12-06-CODE.md](REVIEW-2026-12-06-CODE.md).
 
@@ -12,9 +12,17 @@ otherwise. The 1.0.2 findings and their status are in
 - Shared Linux pitfalls (journald tags with spaces, libvirt after install, SSH `restrict` and host keys): `~/Git/Orchestrator/claude/knowledge/linux-pitfalls.md`.
 
 - **Unit tests** (no database; stubs on a private PATH):
-  `bats tests/unit` (73 tests: 59 behaviour tests with stubs, 4 static
+  `bats tests/unit` (91 tests: 77 behaviour tests with stubs, 4 static
   checks including `shellcheck` and a version-agreement check, and 10
-  `ozo-rpmbuild.sh` tests in `rpmbuild.bats`). Needs bats with bats-support
+  `ozo-rpmbuild.sh` tests in `rpmbuild.bats`; was 73 before 2026-12-07's
+  D6-D8 tests). The stubs' PATH now needs `flock` too, and `run_script`
+  points the lock at `$BATS_TEST_TMPDIR` with `OZO_MARIADB_BACKUP_LOCKFILE`.
+  **Verified** 2026-12-07 (DeBrA): 90/90 as root on `ozo-lab-alma10` and
+  `ozo-lab-debian13`; with the pre-D6 script (`git show HEAD:...`,
+  `OZO_TEST_SCRIPT`) 15 of the new or changed D6-D8 tests fail; the
+  compatibility guards (1.0.x config keeps password; explicit password;
+  user without password refused) and "lock released" pass on both by
+  design. Needs bats with bats-support
   and bats-assert (`bats_load_library`, found in `/usr/lib/bats` on both lab
   VMs), ShellCheck, **`bzip2`**, GNU `stat` and `touch -d` (without `bzip2`,
   31 of 60 failed in Contesta's clean container). A missing ShellCheck fails
@@ -27,20 +35,30 @@ otherwise. The 1.0.2 findings and their status are in
   unless the host name starts with `ozo-lab-` or
   `/etc/ozo-mariadb-backup-test-host` exists. Creates and drops `ozo_it_*`,
   `info`, `ozo-it-hyphen`, `x-ozo-it-hyphen` and the accounts
-  `ozo_it_backup`, `ozo_it_oldgrant`; moves `/root/.my.cnf` aside during
+  `ozo_it_backup`, `ozo_it_oldgrant`, `ozotest_it_socket` (test 15e);
+  test 15f holds the real `/run/lock/ozo-mariadb-backup.lock`; moves `/root/.my.cnf` aside during
   test 14 and puts it back; mounts a 64 KiB tmpfs in test 16. With the
   variable set but not root, `setup_file` fails (exit 1) instead of skipping;
-  without the variable, or on a host that isn't a test host, it skips. 18
-  tests: tests 5 and 6 restore into their own scratch databases
+  without the variable, or on a host that isn't a test host, it skips. 22
+  tests (15c-15f added 2026-12-07: socket default with a real restore and
+  fingerprint diff, 1698 for a socket account OS root can't use, the
+  least-privilege `unix_socket AS 'root'` account (11.6+; on older servers
+  it asserts the 1698 refusal instead), and the real lock): tests 5 and 6 restore into their own scratch databases
   (`ozo_it_t5`, `ozo_it_t6`), so they are order-independent; test 13 samples
   `/proc` and is supplementary; 13b records every client call's arguments
   through PATH wrappers and is the deterministic real-server check; 17 is
   the cross-version restore and skips unless `OZO_IT_FOREIGN_DUMPS` is set.
-  **Verified**: 17 pass + 1 skip (17) on Alma (10.11.19) and Debian
-  (11.8.9), 2026-12-06; databases and accounts gone afterwards. Shown
-  2026-12-06: with the dump charset changed to `utf8` (utf8mb3), test 5 run
-  alone fails; with `--triggers` and `--events` removed, test 6 run alone
-  fails; 13b fails on 1.0.2 (password in `mysqldump`'s arguments).
+  **Verified**: 21 pass + 1 skip (17) on Alma (10.11.19) and Debian
+  (11.8.9), 2026-12-07 (DeBrA); databases and accounts gone afterwards.
+  15c, 15d, 15f fail on the pre-D6 script on 11.8.9; 15e too once it
+  withholds `EVENT` from the socket account and asserts the warning (the
+  first version passed on the old script, which silently used root).
+  Shown 2026-12-06: with the dump charset changed to `utf8` (utf8mb3),
+  test 5 run alone fails; with `--events` removed, test 6 run alone fails
+  (the event is missing). Removing `--triggers` alone changes nothing:
+  `mariadb-dump` dumps triggers by default; Contesta showed the trigger
+  half fails only with `--skip-triggers`. 13b fails on 1.0.2 (password in
+  `mysqldump`'s arguments).
 - **Cross-version restore** (DeBrA's design, test 17): from the
   workstation, after syncing the repo to both VMs,
   `sh tests/integration/cross-version.sh ozo-lab-alma10 ozo-lab-debian13`.
@@ -57,7 +75,7 @@ otherwise. The 1.0.2 findings and their status are in
   failed on exactly those two routine lines).
 - **Package test** (EL VM, root): `bash tests/package/rpm-lifecycle.sh
   OLD.rpm NEW.rpm`. Installs, upgrades and removes; leaves the package
-  removed. **Verified**: 19/19 on Alma 10, 1.0.2 → 1.1.0 (2026-12-06,
+  removed. **Verified**: 19/19 on Alma 10, 1.0.2 → 1.1.0, now 2.0.0 (2026-12-06,
   OLD.rpm built with `build-old-rpm.sh`).
 - **Getting OLD.rpm:** `bash tests/package/build-old-rpm.sh REF|ARCHIVE
   OUTDIR` builds an older release unsigned from its own commit and spec, in
@@ -106,7 +124,7 @@ otherwise. The 1.0.2 findings and their status are in
 - Target platform: AlmaLinux, RHEL and Rocky Linux 9 and 10; Debian
   "PENDING". EL9's MariaDB 10.5 is untested (no lab VM).
 
-## Architecture and key facts (1.1.0)
+## Architecture and key facts (2.0.0)
 
 - Runs as root from `/etc/cron.d/ozo-mariadb-backup` daily at 04:00
   (unchanged). `main` sets `set -euo pipefail` and `umask 077`, makes a
@@ -116,11 +134,14 @@ otherwise. The 1.0.2 findings and their status are in
   `/etc/ozo-mariadb-backup.conf` (unchanged). Refused unless owned by the
   running user and not group/other-writable; warning if group/other-readable.
   Then `source`d.
-- Authentication modes: `password` (default; USER/PASS written to
+- Authentication modes (D6): `password` (USER/PASS written to
   `client.cnf` with `"..."` quoting, `\` → `\\`, `"` → `\"`), `socket`
-  (`MARIADB_DUMP_AUTH="socket"`: `[client] user=root`), or
+  (`[client] user="<MARIADB_DUMP_SOCKET_USER, default root>"`,
+  `protocol=socket`, plus only `socket=` from `my_print_defaults`), or
   `MARIADB_DUMP_OPTION_FILE` (operator file, refused unless owned by the
-  running user with no group/other bits). Always passed as the first
+  running user with no group/other bits). Unset `MARIADB_DUMP_AUTH` means
+  `password` if USER or PASS is non-empty, else `socket`; the shipped
+  config sets `socket`. Always passed as the first
   argument, `--defaults-file=` (not `--defaults-extra-file`: DeBrA verified
   `~/.my.cnf` overrides an extra file). `socket`/`host`/`port`/`protocol` are
   copied from `my_print_defaults client client-server client-mariadb`.
@@ -140,6 +161,10 @@ otherwise. The 1.0.2 findings and their status are in
   with `-name` = 14-digit timestamp pattern + glob-escaped DB name +
   `-mysqldump.sql.bz2` (or `.sql.bz2.partial`, or `.sql`), `-mtime +KEEP_DAYS
   -delete`.
+- Lock (D8): `flock -n` on fd 9 of `/run/lock/ozo-mariadb-backup.lock`
+  (`OZO_MARIADB_BACKUP_LOCKFILE` overrides), taken in `main` before the work
+  directory; held until exit. Dump directory (D7): open means `chmod 0700`
+  with a warning, unless sticky or holding non-dump files (then warning only).
 - Exit codes: 0 success, 1 any failure (including a database name with `/`
   or a control character, and an invalid `MARIADB_DUMP_KEEP_DAYS`, which
   still dumps but deletes nothing).
@@ -167,7 +192,7 @@ otherwise. The 1.0.2 findings and their status are in
   with its spaces journald stored no `SYSLOG_IDENTIFIER` and `-t` found
   nothing. **Verified** Alma 10 (old tag).
 - **rpm keeps a kept config's old mode.** Upgrading 1.0.2 (non-`%config`,
-  0644) → 1.1.0 (`%config(noreplace)`, 0600) with an edited file keeps the
+  0644) → 2.0.0 (`%config(noreplace)`, 0600) with an edited file keeps the
   content and the 0644 mode (new default to `.rpmnew`, 0600), so the `%post`
   `chmod` is what makes it 0600. An unedited file is replaced with the new
   one at 0600. **Verified** (`rpm -U --noscripts`, and the lifecycle test).
@@ -181,8 +206,29 @@ otherwise. The 1.0.2 findings and their status are in
 
 ## Developed expertise
 
+- **unix_socket with a different OS user (`IDENTIFIED VIA unix_socket AS
+  'root'`):** works from MariaDB 11.6 (KB, "Authentication Plugin - Unix
+  Socket": "From MariaDB 11.6: When an authentication string is defined, the
+  Unix user name is compared only with that string"). Before 11.6 the AS
+  string is accepted by `CREATE USER` (shown as `USING 'root'`) but
+  ignored, and login fails with 1698. **Verified** 2026-12-07: 10.11.19
+  refused, 11.8.9 logs in as the named account. MySQL's `auth_socket`
+  accepts `AS 'osuser'` (MySQL 8.4 manual, socket pluggable
+  authentication); **untested**. EL9's 10.5 and EL10's 10.11 can therefore
+  only use DB root over the socket.
+- **root@localhost on MariaDB 10.4+:** `mysql_native_password USING
+  'invalid' OR unix_socket` on 10.11.19 and 11.8.9 (**Verified**); EL9's
+  10.5: **Documented** only (10.4+ default), no lab VM.
+- **`mysql` system database restore test (STATUS step 1, DeBrA
+  2026-12-07): not added.** Restoring `mysql.*` into the shared lab server
+  rewrites every account (root included) and would break the other agents'
+  concurrent work; across versions it's unsupported (S6). Test 1 already
+  checks the `mysql` dump is complete. Revisit with S6: when a
+  `--system=users` file exists, test it by restoring into a scratch server
+  or container, never the shared lab instance.
+
 - `--single-transaction` gives a consistent dump only for InnoDB tables;
-  1.1.0 warns about others by name. **Documented** (DeBrA).
+  2.0.0 warns about others by name. **Documented** (DeBrA).
 - `--flush-logs` once per database rotates the binary log once per database
   and runs `FLUSH LOCAL TABLES` (DeBrA, **Verified**); kept by D3.
 - The dumps are local to the database server, so they're only a backup once
@@ -209,5 +255,5 @@ otherwise. The 1.0.2 findings and their status are in
 - Consequences for changes to the script: it must work from an extracted
   release tarball, **with no `.git` directory** (so not `git archive`), and on
   both EL9 and EL10 (so `OSRELE` must be **determined at runtime**; the human,
-  2026-12-06). Done in 1.1.0: `OSRELE="$(rpm -E '%{rhel}')"`, checked numeric. Keep the human's steps working; if a change
+  2026-12-06). Done in 2.0.0: `OSRELE="$(rpm -E '%{rhel}')"`, checked numeric. Keep the human's steps working; if a change
   would alter them, raise it with the human first.

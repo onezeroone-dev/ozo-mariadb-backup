@@ -40,11 +40,12 @@ common_setup() {
     DUMP_DIR="${BATS_TEST_TMPDIR}/dumps"
     TEST_TMP="${BATS_TEST_TMPDIR}/tmp"
     CONFIG="${BATS_TEST_TMPDIR}/ozo-mariadb-backup.conf"
+    LOCK_FILE="${BATS_TEST_TMPDIR}/ozo-mariadb-backup.lock"
     mkdir -p "${STUB_BIN}" "${SYS_BIN}" "${STUB_DIR}" "${TEST_TMP}"
     export STUB_DIR
 
     local tool path
-    for tool in basename bash bzip2 cat chmod chown cp cut date env find grep head id ls mkdir mktemp mv rm sed sleep stat tail touch tr which
+    for tool in basename bash bzip2 cat chmod chown cp cut date env find flock grep head id ls mkdir mktemp mv rm sed sleep stat tail touch tr which
     do
         if path="$(command -v "${tool}")" && [[ "${path}" == /* ]]
         then
@@ -168,6 +169,7 @@ run_script_inner() {
     umask 022
     env PATH="${STUB_BIN}:${SYS_BIN}" TMPDIR="${TEST_TMP}" \
         MARIADB_DUMP_CONFIGURATION="${CONFIG}" \
+        OZO_MARIADB_BACKUP_LOCKFILE="${LOCK_FILE}" \
         "$(command -v bash)" "${SCRIPT}"
 }
 

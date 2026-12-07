@@ -1,6 +1,6 @@
 #!/bin/bash
 # Script Name: ozo-mariadb-backup.sh
-# Version    : 1.1.0
+# Version    : 2.0.0
 # Description: Creates a dump of all MariaDB databases and performs history maintenance.
 # Usage      : /usr/sbin/ozo-mariadb-backup.sh
 # Author     : Andy Lievertz <alievertz@onezeroone.dev>
@@ -143,7 +143,7 @@ function ozo-mariadb-dump-check-config-file {
 
 function ozo-mariadb-dump-create-output-dir {
     # Function   : ozo-mariadb-dump-create-output-dir
-    # Description: Checks for the existence of the output directory and creates it (mode 0700) if missing, and makes existing dump files readable by root only. Returns 0 (TRUE) if the directory exists or is created successfully and 1 (FALSE) if the directory does not exist and cannot be created.
+    # Description: Checks for the existence of the output directory and creates it (mode 0700) if missing, makes an existing directory that other users can open mode 0700 unless it holds other files or has the sticky bit (it may be shared; then it logs a warning instead), and makes existing dump files readable by root only. Returns 0 (TRUE) if the directory exists or is created successfully and 1 (FALSE) if the directory does not exist and cannot be created.
 
     # Control variables
     local owner mode
@@ -160,8 +160,20 @@ function ozo-mariadb-dump-create-output-dir {
     # Determine if the directory is open to other users; the dump files are private either way
     if read -r owner mode < <(ozo-file-mode "${MARIADB_DUMP_DIR}") && (( (8#${mode}) & 8#077 ))
     then
-        # Directory is open to other users; log a warning
-        LEVEL="warning" MESSAGE="Dump directory ${MARIADB_DUMP_DIR} is accessible to other users (mode ${mode}); dump files are kept private, but consider: chmod 0700 ${MARIADB_DUMP_DIR}" ozo-log
+        # Directory is open to other users; determine if it holds anything but dump files (and lost+found), or has the sticky bit, so that it may be shared
+        if (( (8#${mode}) & 8#1000 )) || [[ -n "$(find "${MARIADB_DUMP_DIR}/" -mindepth 1 -maxdepth 1 ! \( -type f -name '*-mysqldump.sql*' \) ! -name 'lost+found' -print -quit)" ]]
+        then
+            # Directory may be shared; log a warning and leave it alone
+            LEVEL="warning" MESSAGE="Dump directory ${MARIADB_DUMP_DIR} is accessible to other users (mode ${mode}) and holds other files, so it was not changed; dump files are kept private. If it is only for dumps, run: chmod 0700 ${MARIADB_DUMP_DIR}" ozo-log
+        # ElseIf determine if making the directory private succeeds
+        elif chmod 0700 -- "${MARIADB_DUMP_DIR}"
+        then
+            # Success; log a warning so the operator sees the change
+            LEVEL="warning" MESSAGE="Dump directory ${MARIADB_DUMP_DIR} was accessible to other users (mode ${mode}); changed it to mode 0700." ozo-log
+        else
+            # Failure; log a warning (dump files are kept private either way)
+            LEVEL="warning" MESSAGE="Dump directory ${MARIADB_DUMP_DIR} is accessible to other users (mode ${mode}) and could not be changed to mode 0700; dump files are kept private." ozo-log
+        fi
     fi
     # Determine if any existing dump files (from older versions) can be read by other users
     if [[ -n "$(find "${MARIADB_DUMP_DIR}/" -maxdepth 1 -type f -name '*-mysqldump.sql*' -perm /077 -print -quit)" ]]
@@ -225,11 +237,24 @@ function ozo-mariadb-dump-validate-configuration {
                 RETURN=1
             fi
         else
-            # No option file is set; switch on MARIADB_DUMP_AUTH to choose the authentication mode
-            case "${MARIADB_DUMP_AUTH:-password}" in
+            # No option file is set; determine if MARIADB_DUMP_AUTH is set
+            if [[ -n "${MARIADB_DUMP_AUTH:-}" ]]
+            then
+                # MARIADB_DUMP_AUTH is set; use it
+                AUTH_MODE="${MARIADB_DUMP_AUTH}"
+            # ElseIf determine if a user name or password is set (every configuration written for 1.0.x sets both)
+            elif [[ -n "${MARIADB_DUMP_USER:-}" || -n "${MARIADB_DUMP_PASS:-}" ]]
+            then
+                # User name or password is set; keep password authentication, as in 1.0.x
+                AUTH_MODE="password"
+            else
+                # Neither is set; use socket authentication
+                AUTH_MODE="socket"
+            fi
+            # Switch on the authentication mode to check its settings
+            case "${AUTH_MODE}" in
                 password)
-                    # Mode is password (the default); use the user name and password from the configuration file
-                    AUTH_MODE="password"
+                    # Mode is password; use the user name and password from the configuration file
                     # Iterate over the user name and password variables
                     for USERDEFVAR in MARIADB_DUMP_USER MARIADB_DUMP_PASS
                     do
@@ -244,18 +269,31 @@ function ozo-mariadb-dump-validate-configuration {
                     # Determine if the user name or password contains a line break
                     if [[ "${MARIADB_DUMP_USER:-}${MARIADB_DUMP_PASS:-}" == *$'\n'* ]]
                     then
-                        # Line break found; log
+                        # Line break is found; log an error
                         LEVEL="err" MESSAGE="MARIADB_DUMP_USER and MARIADB_DUMP_PASS must not contain a line break." ozo-log
                         RETURN=1
                     fi
                     ;;
                 socket)
-                    # Mode is socket; connect as database user root over the Unix socket, with no stored password
-                    AUTH_MODE="socket"
+                    # Mode is socket; connect over the Unix socket as MARIADB_DUMP_SOCKET_USER (default root), with no stored password
+                    SOCKET_USER="${MARIADB_DUMP_SOCKET_USER:-root}"
+                    # Determine if the socket user name contains a line break
+                    if [[ "${SOCKET_USER}" == *$'\n'* ]]
+                    then
+                        # Line break is found; log an error
+                        LEVEL="err" MESSAGE="MARIADB_DUMP_SOCKET_USER must not contain a line break." ozo-log
+                        RETURN=1
+                    fi
+                    # Determine if a password is still set; it is not used and is better removed
+                    if [[ -n "${MARIADB_DUMP_PASS:-}" ]]
+                    then
+                        # Password is set; log a warning
+                        LEVEL="warning" MESSAGE="MARIADB_DUMP_PASS is set but not used with socket authentication; remove it from ${MARIADB_DUMP_CONFIGURATION}." ozo-log
+                    fi
                     ;;
                 *)
                     # Mode is not valid; log
-                    LEVEL="err" MESSAGE="MARIADB_DUMP_AUTH must be \"password\" or \"socket\", not \"${MARIADB_DUMP_AUTH}\"." ozo-log
+                    LEVEL="err" MESSAGE="MARIADB_DUMP_AUTH must be \"password\" or \"socket\", not \"${AUTH_MODE}\"." ozo-log
                     RETURN=1
                     ;;
             esac
@@ -332,7 +370,7 @@ function ozo-mariadb-dump-validate-configuration {
 
 function ozo-mariadb-dump-write-option-file {
     # Function   : ozo-mariadb-dump-write-option-file
-    # Description: Sets OPTION_FILE, the option file passed to the client programs with --defaults-file. In "password" and "socket" modes it writes a private temporary file, so the password is never on a command line, and copies the socket, host, port and protocol from the system's client option files (--defaults-file skips them). Returns 1 (FALSE) if the file cannot be written.
+    # Description: Sets OPTION_FILE, the option file passed to the client programs with --defaults-file. In "password" and "socket" modes it writes a private temporary file, so the password is never on a command line, and copies the connection settings from the system's client option files (--defaults-file skips them): the socket, host, port and protocol in "password" mode, and only the socket in "socket" mode, which always connects over the socket. Returns 1 (FALSE) if the file cannot be written.
 
     # Control variable
     local line
@@ -351,8 +389,9 @@ function ozo-mariadb-dump-write-option-file {
         # Determine if the mode is socket
         if [[ "${AUTH_MODE}" == "socket" ]]
         then
-            # Mode is socket; connect as database user root
-            printf 'user=root\n'
+            # Mode is socket; connect as the socket user, over the Unix socket even if the system's client settings name a host or TCP
+            printf 'user=%s\n' "$(ozo-option-value "${SOCKET_USER}")"
+            printf 'protocol=socket\n'
         else
             # Mode is password; write the user name and password
             printf 'user=%s\n' "$(ozo-option-value "${MARIADB_DUMP_USER}")"
@@ -364,9 +403,9 @@ function ozo-mariadb-dump-write-option-file {
             # It is installed; iterate over the client options
             while IFS= read -r line
             do
-                # Switch on the option to copy only the connection settings
-                case "${line}" in
-                    --socket=*|--host=*|--port=*|--protocol=*)
+                # Switch on the option to copy only the connection settings (only the socket path in socket mode)
+                case "${AUTH_MODE}:${line}" in
+                    *:--socket=*|password:--host=*|password:--port=*|password:--protocol=*)
                         # Option is a connection setting; write it
                         line="${line#--}"
                         printf '%s=%s\n' "${line%%=*}" "$(ozo-option-value "${line#*=}")"
@@ -702,8 +741,26 @@ function main {
     trap 'exit 1' INT TERM HUP
     # Log a process start message
     LEVEL="info" MESSAGE="OZO MariaDB Backup process starting." ozo-log
-    # Create a private work directory for the temporary option file and the clients' error output
-    if ! WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ozo-mariadb-backup.XXXXXXXXXX")"
+    # Determine if flock is missing
+    if ! command -v flock > /dev/null 2>&1
+    then
+        # flock is missing; log and set the exit status
+        LEVEL="err" MESSAGE="Missing flock binary." ozo-log
+        EXIT=1
+    # ElseIf determine if the lock file can't be opened (file descriptor 9 stays open, holding the lock, until the script exits)
+    elif ! { exec 9>> "${LOCK_FILE}"; } 2> /dev/null
+    then
+        # Lock file can't be opened; log and set the exit status
+        LEVEL="err" MESSAGE="Unable to open lock file ${LOCK_FILE}." ozo-log
+        EXIT=1
+    # ElseIf determine if another run holds the lock; overlapping runs would dump the same databases twice and race over retention
+    elif ! flock -n 9
+    then
+        # Another run holds the lock; log and set the exit status
+        LEVEL="err" MESSAGE="Another OZO MariaDB Backup run is in progress (lock ${LOCK_FILE} is held); not starting." ozo-log
+        EXIT=1
+    # ElseIf determine if creating a private work directory fails; it holds the temporary option file and the clients' error output
+    elif ! WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ozo-mariadb-backup.XXXXXXXXXX")"
     then
         # Directory could not be created; log and set the exit status
         WORK_DIR=""
@@ -736,6 +793,8 @@ function main {
 # MAIN
 # The configuration file; the environment may override it (for tests), and the default is unchanged
 MARIADB_DUMP_CONFIGURATION="${MARIADB_DUMP_CONFIGURATION:-/etc/ozo-mariadb-backup.conf}"
+# The lock file that stops overlapping runs; the environment may override it (for tests)
+LOCK_FILE="${OZO_MARIADB_BACKUP_LOCKFILE:-/run/lock/ozo-mariadb-backup.lock}"
 # Run main unless the file is being sourced (by the tests)
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]
 then

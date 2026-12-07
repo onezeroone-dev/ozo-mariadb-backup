@@ -25,7 +25,7 @@ Approved plans are kept in [plans/](plans/), named
 ## Other project docs
 
 - [../README.md](../README.md): prerequisites (backup database user), installation, configuration, cron.
-- [../CHANGELOG.md](../CHANGELOG.md): release history (1.0.0 to 1.1.0).
+- [../CHANGELOG.md](../CHANGELOG.md): release history (1.0.0 to 2.0.0).
 - [../ozo-mariadb-backup.sh](../ozo-mariadb-backup.sh): the script itself (installed to `/usr/sbin`).
 - [../ozo-mariadb-backup.spec](../ozo-mariadb-backup.spec): RPM spec; an identical copy lives in the `ozo-rpmbuild` repo under `SPECS/`.
 - [../ozo-mariadb-backup.conf](../ozo-mariadb-backup.conf): settings, including the database password (`/etc/ozo-mariadb-backup.conf`).
@@ -41,9 +41,9 @@ anyone new. Commela builds the credits in the repo's root README from this
 list, so keep it accurate and don't remove past contributors.
 
 - Claude (consultant): onboarding setup and coordination
-- Linny: Senior Server Engineer; onboarding plan, code review, test suite and 1.1.0 fixes
-- DeBrA: database review and restore-test design
+- Linny: Senior Server Engineer; onboarding plan, code review, test suite and 2.0.0 fixes
+- DeBrA: database review and restore-test design; socket authentication and least-privilege socket account (2026-12-07)
 - PaulBlart: security review
 - Lawra: licensing review (2026-12-06)
-- Commela: comments, README, SECURITY.md and credits (2026-12-06)
+- Commela: comments, README, SECURITY.md and credits (2026-12-06); documentation pass (2026-12-07)
 - Contesta: test audit (2026-12-06)

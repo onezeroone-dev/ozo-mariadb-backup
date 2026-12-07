@@ -10,7 +10,9 @@
 # than skips) when not run as root. It creates and drops the databases
 # ozo_it_main, info, ozo-it-hyphen, x-ozo-it-hyphen, ozo_it_broken,
 # ozo_it_main_restore, ozo_it_t5, ozo_it_t6 and ozo_it_xv, and the accounts
-# ozo_it_backup and ozo_it_oldgrant; never run it on a server with real data.
+# ozo_it_backup, ozo_it_oldgrant and ozotest_it_socket; test 15f holds the
+# real lock file /run/lock/ozo-mariadb-backup.lock for a moment. Never run it
+# on a server with real data.
 #
 # Cross-version restore (test 17, DeBrA's design): set OZO_IT_EXPORT_DUMPS=DIR
 # on the source server to copy the main run's dumps and the fixture's
@@ -103,7 +105,7 @@ DROP DATABASE IF EXISTS info;
 DROP DATABASE IF EXISTS `ozo-it-hyphen`;
 DROP DATABASE IF EXISTS `x-ozo-it-hyphen`;
 DROP DATABASE IF EXISTS ozo_it_broken;
-DROP USER IF EXISTS 'ozo_it_backup'@'localhost', 'ozo_it_oldgrant'@'localhost';
+DROP USER IF EXISTS 'ozo_it_backup'@'localhost', 'ozo_it_oldgrant'@'localhost', 'ozotest_it_socket'@'localhost';
 EOF
     if [[ -e /root/.my.cnf.ozo-it-saved ]]
     then
@@ -142,7 +144,7 @@ run_backup() {
 
 # journal_since PRIORITY: this run's messages at that priority or worse.
 # The tag has no spaces, so journalctl -t finds the messages by
-# SYSLOG_IDENTIFIER (1.1.0 and earlier used a tag with spaces, which -t
+# SYSLOG_IDENTIFIER (1.0.x used a tag with spaces, which -t
 # could never find).
 journal_since() {
     sleep 1
@@ -355,6 +357,77 @@ restore() {
     assert_success
     run bash -c 'bzip2 -dc "$1" | tail -n 1' _ "$(dump_of "${dir}" ozo_it_main)"
     assert_output --regexp '^-- Dump completed'
+}
+
+@test "15c (D6): with no MARIADB_DUMP_AUTH, user or password, socket auth is the default; an open dump directory becomes 0700; the dump restores and matches" {
+    local dir="${BATS_TEST_TMPDIR}/dumps"
+    mkdir -p "${dir}"
+    chmod 0755 "${dir}"
+    {
+        printf 'MARIADB_DUMP_DIR=%q\n' "${dir}"
+        echo 'MARIADB_DUMP_SKIP_DB="information_schema performance_schema sys ozo_it_broken"'
+        echo 'MARIADB_DUMP_KEEP_DAYS=3'
+    } > "${BATS_TEST_TMPDIR}/c.conf"
+    chmod 0600 "${BATS_TEST_TMPDIR}/c.conf"
+    run_backup "${BATS_TEST_TMPDIR}/c.conf"
+    assert_success
+    run stat -c %a "${dir}"
+    assert_output "700"
+    run journal_since warning
+    assert_line --partial "was accessible to other users (mode 755); changed it to mode 0700."
+    restore ozo_it_main "$(dump_of "${dir}" ozo_it_main)" ozo_it_main_restore
+    run diff "${BATS_FILE_TMPDIR}/before/ozo_it_main" <(bash "${FINGERPRINT}" ozo_it_main_restore)
+    assert_success
+    mariadb -e 'DROP DATABASE ozo_it_main_restore'
+}
+
+@test "15d (D6): a socket account the server doesn't let OS root use fails with error 1698 and writes nothing" {
+    local dir="${BATS_TEST_TMPDIR}/dumps"
+    write_config "${BATS_TEST_TMPDIR}/c.conf" "${dir}" 'MARIADB_DUMP_AUTH="socket"' 'MARIADB_DUMP_SOCKET_USER="ozotest_it_nobody"' 'MARIADB_DUMP_PASS=""'
+    run_backup "${BATS_TEST_TMPDIR}/c.conf"
+    assert_failure 1
+    run journal_since err
+    assert_line --partial "1698"
+    [ -z "$(dump_of "${dir}" ozo_it_main)" ]
+}
+
+@test "15e (D6): a least-privilege socket account (IDENTIFIED VIA unix_socket AS 'root', MariaDB 11.6+) dumps without root" {
+    local version major minor dir="${BATS_TEST_TMPDIR}/dumps"
+    version="$(mariadb -N -B -e 'SELECT VERSION()')"
+    IFS=. read -r major minor _ <<< "${version}"
+    mariadb -e "DROP USER IF EXISTS 'ozotest_it_socket'@'localhost'; CREATE USER 'ozotest_it_socket'@'localhost' IDENTIFIED VIA unix_socket AS 'root'; GRANT SELECT, SHOW VIEW, TRIGGER, RELOAD ON *.* TO 'ozotest_it_socket'@'localhost'"
+    write_config "${BATS_TEST_TMPDIR}/c.conf" "${dir}" 'MARIADB_DUMP_AUTH="socket"' 'MARIADB_DUMP_SOCKET_USER="ozotest_it_socket"' 'MARIADB_DUMP_USER=""' 'MARIADB_DUMP_PASS=""'
+    run_backup "${BATS_TEST_TMPDIR}/c.conf"
+    mariadb -e "DROP USER IF EXISTS 'ozotest_it_socket'@'localhost'"
+    if (( major > 11 || (major == 11 && minor >= 6) ))
+    then
+        assert_success
+        run bash -c 'bzip2 -dc "$1" | tail -n 1' _ "$(dump_of "${dir}" ozo_it_main)"
+        assert_output --regexp '^-- Dump completed'
+        # EVENT is left out of the grant on purpose: the warning naming it proves the run used this account, not root
+        run journal_since warning
+        assert_line --partial "lacks global privileges: EVENT."
+    else
+        # Before 11.6 the unix_socket plugin ignores the AS string, so OS root can't log in as another account (documented in the README)
+        echo "# ${version}: before 11.6, so the login must fail" >&3
+        assert_failure 1
+        run journal_since err
+        assert_line --partial "1698"
+    fi
+}
+
+@test "15f (D8): a second run while the lock is held exits 1 and logs an error" {
+    local dir="${BATS_TEST_TMPDIR}/dumps" lock=/run/lock/ozo-mariadb-backup.lock
+    write_config "${BATS_TEST_TMPDIR}/c.conf" "${dir}"
+    # Hold the lock on file descriptor 7 of this shell while the script runs
+    exec 7>> "${lock}"
+    flock -n 7
+    run_backup "${BATS_TEST_TMPDIR}/c.conf"
+    exec 7>&-
+    assert_failure 1
+    run journal_since err
+    assert_line "Another OZO MariaDB Backup run is in progress (lock ${lock} is held); not starting."
+    [ ! -e "${dir}" ]
 }
 
 @test "15b (M4 mode 2): an operator option file (0600) works" {

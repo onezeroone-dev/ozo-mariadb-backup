@@ -34,7 +34,7 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` pending · `[-]` dropped
   with stubs, `shellcheck`, RPM install/upgrade/remove test, and a real
   dump-and-restore test. Plan section 4.
 - [x] **M5: First development cycle** (done 2026-12-06 on `development`,
-  version 1.1.0, D2/D3; review table says fixed, deferred or rejected per
+  version 1.1.0, renumbered 2.0.0 by D9; D2/D3; review table says fixed, deferred or rejected per
   finding): fix the
   credential exposure first. The config holding `MARIADB_DUMP_PASS` is
   installed 0644, the password is passed as `-p...` on the command line where
@@ -43,6 +43,8 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` pending · `[-]` dropped
   live server, `chmod 600 /etc/ozo-mariadb-backup.conf` is a stopgap until the
   release. Asked for by the human 2026-12-04. Details: KNOWLEDGE.md and plan
   section 2.
+- [x] **M6: The human's 2026-12-07 decisions** (done 2026-12-07: log tag D5, socket auth default D6, dump directory 0700 D7, flock D8, renumbered 2.0.0 D9; Contesta Green and sound)
+- [ ] **M7: Release 2.0.0 and publish GHSA-qcr8-8333-cvhp** (STATUS steps 2-3)
 
 ## Plan variants
 

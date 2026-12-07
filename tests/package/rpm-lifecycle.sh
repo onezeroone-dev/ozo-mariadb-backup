@@ -2,7 +2,7 @@
 # rpm-lifecycle.sh OLD_RPM NEW_RPM: install, upgrade and remove test for the
 # package (PaulBlart MB-2). Run only when asked, as root, on a disposable
 # Enterprise Linux test VM where ozo-mariadb-backup isn't installed:
-#   bash tests/package/rpm-lifecycle.sh ozo-mariadb-backup-1.0.2-1.el10.noarch.rpm ozo-mariadb-backup-1.1.0-1.el10.noarch.rpm
+#   bash tests/package/rpm-lifecycle.sh ozo-mariadb-backup-1.0.2-1.el10.noarch.rpm ozo-mariadb-backup-2.0.0-1.el10.noarch.rpm
 # Checks:
 #   1. upgrade with an edited config: the edit is kept, the mode becomes 0600,
 #      the new default arrives as .rpmnew;
