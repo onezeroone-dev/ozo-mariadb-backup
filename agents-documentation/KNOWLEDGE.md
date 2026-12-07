@@ -12,7 +12,7 @@ otherwise. The 1.0.2 findings and their status are in
 - Shared Linux pitfalls (journald tags with spaces, libvirt after install, SSH `restrict` and host keys): `~/Git/Orchestrator/claude/knowledge/linux-pitfalls.md`.
 
 - **Unit tests** (no database; stubs on a private PATH):
-  `bats tests/unit` (72 tests: 58 behaviour tests with stubs, 4 static
+  `bats tests/unit` (73 tests: 59 behaviour tests with stubs, 4 static
   checks including `shellcheck` and a version-agreement check, and 10
   `ozo-rpmbuild.sh` tests in `rpmbuild.bats`). Needs bats with bats-support
   and bats-assert (`bats_load_library`, found in `/usr/lib/bats` on both lab
@@ -162,11 +162,10 @@ otherwise. The 1.0.2 findings and their status are in
 - **`--` ends `mariadb-dump`'s options**; a database named like an option is
   taken as a name. **Verified** 10.11.19 (`Unknown database
   '--result-file=/tmp/x'`, no file written).
-- **The log tag has spaces**, so journald stores no `SYSLOG_IDENTIFIER`:
-  `journalctl -t "OZO MariaDB Backup"` finds nothing. Use
-  `journalctl SYSLOG_FACILITY=16` (and the tag is at the start of
-  `MESSAGE`). Unchanged since 1.0.0 to keep existing filters. **Verified**
-  Alma 10.
+- **Log tag:** `ozo-mariadb-backup` since D5 (2026-12-07), so
+  `journalctl -t ozo-mariadb-backup` works. 1.0.x used `OZO MariaDB Backup`;
+  with its spaces journald stored no `SYSLOG_IDENTIFIER` and `-t` found
+  nothing. **Verified** Alma 10 (old tag).
 - **rpm keeps a kept config's old mode.** Upgrading 1.0.2 (non-`%config`,
   0644) → 1.1.0 (`%config(noreplace)`, 0600) with an edited file keeps the
   content and the 0644 mode (new default to `.rpmnew`, 0600), so the `%post`

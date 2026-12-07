@@ -29,7 +29,7 @@ FIXTURE_DBS=(ozo_it_main info ozo-it-hyphen x-ozo-it-hyphen)
 # (OZO_IT_PASSWORD overrides it, to run 1.0.2, which breaks on such passwords.)
 DEFAULT_PASSWORD='p w$"'"'"'\#;x'
 PASSWORD="${OZO_IT_PASSWORD:-${DEFAULT_PASSWORD}}"
-TAG="OZO MariaDB Backup"
+TAG="ozo-mariadb-backup"
 
 setup_file() {
     if [[ "${OZO_MARIADB_BACKUP_INTEGRATION:-}" != 1 ]]
@@ -141,11 +141,12 @@ run_backup() {
 }
 
 # journal_since PRIORITY: this run's messages at that priority or worse.
-# The tag has spaces, so journald stores no SYSLOG_IDENTIFIER and keeps
-# "OZO MariaDB Backup: " at the start of MESSAGE; -t can't find it.
+# The tag has no spaces, so journalctl -t finds the messages by
+# SYSLOG_IDENTIFIER (1.1.0 and earlier used a tag with spaces, which -t
+# could never find).
 journal_since() {
     sleep 1
-    journalctl -q -o cat --since "@${START}" -p "$1" SYSLOG_FACILITY=16 | sed -n "s/^${TAG}: //p"
+    journalctl -q -o cat --since "@${START}" -p "$1" -t "${TAG}" SYSLOG_FACILITY=16
 }
 
 # dump_of DIR DB: the dump files of exactly DB in DIR (not of x-DB).

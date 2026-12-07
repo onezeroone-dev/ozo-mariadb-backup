@@ -96,12 +96,14 @@ The script takes no arguments; cron runs it as described in [Configure cron](#co
 
 The exit status is 0 when every database is dumped and 1 on any failure.
 
-Messages go to the system log with facility `local0` and the tag `OZO MariaDB Backup`. Because the tag contains spaces, `journalctl -t` doesn't find these messages; search the message text, or select the `local0` facility (number 16):
+Messages go to the system log with facility `local0` and the tag `ozo-mariadb-backup`. Find them with `journalctl -t` or select the `local0` facility (number 16):
 
 ```bash
-journalctl -g "OZO MariaDB Backup" --since today
+journalctl -t ozo-mariadb-backup --since today
 journalctl SYSLOG_FACILITY=16 --since today
 ```
+
+Version 1.0.x used the tag `OZO MariaDB Backup`, which `journalctl -t` can't find because of the spaces; if your monitoring searches for it, change it to `ozo-mariadb-backup`.
 
 ## Choosing a backup method
 Each database is dumped separately, at a slightly different moment. If an application keeps related data in more than one database, the dumps of those databases may not match each other exactly. Tables that aren't InnoDB (the script logs a warning naming them) may also be inconsistent within their own dump.
@@ -143,7 +145,7 @@ Dumps on the database server share its fate: if the server's disk fails, they're
 Look for errors from the last day:
 
 ```bash
-journalctl -g "OZO MariaDB Backup" -p err --since yesterday
+journalctl -t ozo-mariadb-backup -p err --since yesterday
 ```
 
 A run that failed logs `Finished MariaDB Backup with errors.` Your monitoring system can alert on that line, or on the exit status if it runs the script itself. Warnings (`-p warning`) name missing privileges and tables that aren't InnoDB.

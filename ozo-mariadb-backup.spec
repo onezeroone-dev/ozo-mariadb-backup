@@ -60,6 +60,7 @@ fi
 - Dumps use utf8mb4 and include triggers, and events when the account has EVENT
 - Exact matching for MARIADB_DUMP_SKIP_DB and for retention
 - New opt-in settings MARIADB_DUMP_AUTH="socket" and MARIADB_DUMP_OPTION_FILE
+- System log tag is now ozo-mariadb-backup (journalctl -t finds it)
 * Sat Aug 01 2026 One Zero One RPM Manager <repositories@onezeroone.dev> - 1.0.2-1
 - Minor bugfix
 * Sun Aug 03 2025 One Zero One RPM Manager <repositories@onezeroone.dev> - 1.0.1-1

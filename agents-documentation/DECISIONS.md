@@ -68,3 +68,17 @@ supersedes the old one, and note that in the old entry.
   whole run on a bad `KEEP_DAYS`; a new log tag.
 - **Why:** Each alternative changes something operators see or rely on.
 - **Revisit if:** The human prefers an alternative; each is a small change.
+
+## D5: Log tag `ozo-mariadb-backup` instead of `OZO MariaDB Backup` (2026-12-07)
+
+- **Decision:** The syslog tag is the package name, `ozo-mariadb-backup`. Message texts
+  are unchanged.
+- **Alternatives:** Keep the old tag and document `journalctl -g` (the
+  2026-12-06 state).
+- **Why:** Decided by the human on 2026-12-07, for all four OZO Systems
+  Automation tools. The old tag contains a space, so journald never set
+  `SYSLOG_IDENTIFIER` and `journalctl -t` could never find the messages.
+  No live deployments exist, so no operator filters break; the CHANGELOG
+  and README still tell operators to update searches for the old tag.
+  Folded into the unreleased version on `development`.
+- **Revisit if:** Never expected; a further rename would break filters.

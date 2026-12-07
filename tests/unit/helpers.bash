@@ -9,6 +9,7 @@
 #   argv.raw     every argument of every client or dump call, NUL-separated
 #   dumped.log   the database name each dump call was given
 #   logger.log   one line per log message: priority<TAB>message
+#   logger.tags  the -t tag of each log message, one per line
 #   optfile.last the --defaults-file the last client or dump call was given,
 #                and optfile.mode its mode at that moment
 # They are steered by environment variables:
@@ -61,7 +62,7 @@ p=""
 while [ "$#" -gt 0 ]; do
     case "$1" in
         -p) p="$2"; shift 2 ;;
-        -t) shift 2 ;;
+        -t) printf "%s\n" "$2" >> "${STUB_DIR}/logger.tags"; shift 2 ;;
         --) shift; break ;;
         *) break ;;
     esac

@@ -22,7 +22,7 @@ function ozo-log {
     if [[ -n "${MESSAGE:-}" ]]
     then
         # Message is not null; log the MESSAGE with LEVEL (default "info")
-        logger -p "local0.${LEVEL:-info}" -t "OZO MariaDB Backup" -- "${MESSAGE}"
+        logger -p "local0.${LEVEL:-info}" -t "ozo-mariadb-backup" -- "${MESSAGE}"
     fi
 }
 

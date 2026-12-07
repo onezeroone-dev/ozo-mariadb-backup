@@ -1,6 +1,6 @@
 # Status: resume here
 
-Last handoff: 2026-12-06
+Last handoff: 2026-12-07
 
 Version **1.1.0** is finished on `development`, not merged or released. The
 2026-12-06 cycle (decisions D2, D3 confirmed by the human, D4) did the M2
@@ -21,6 +21,11 @@ AlmaLinux 10 and Debian 13 (clean non-root container: 72, 1 root-only skip);
 restore integration 17 + 1 skip on MariaDB 10.11.19 and 11.8.9; cross-version
 restore 10.11 ↔ 11.8 both ways; package lifecycle 19/19 (1.0.2 → 1.1.0).
 Commands: README "Testing" and KNOWLEDGE.md.
+
+**2026-12-07 (the human's decisions):** log tag renamed to `ozo-mariadb-backup` (D5).
+Unit suites rerun on AlmaLinux 10 and Debian 13 (all pass; the new tests
+fail on the previous code); journal-reading integration tests rerun on the
+lab. Contesta audited and reran them: **Green and sound**.
 
 ## Blocker
 
@@ -56,7 +61,6 @@ None. Release waits on the human (step 3).
   preference)? D3 kept password authentication.
 - Deferred, each visible to operators: drop `--flush-logs` (S2); portable
   `--system=users` accounts file (S6); `--lock-tables` fallback (S5); `flock`
-  against overlapping runs; a systemd timer; a log tag without spaces
-  (`journalctl -t` never matched; the README documents `-g`).
+  against overlapping runs; a systemd timer.
 - An existing dump directory others can open gets a warning, not a
   `chmod 0700` (D4). Change it?

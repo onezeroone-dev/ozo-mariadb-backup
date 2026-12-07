@@ -33,6 +33,15 @@ setup() {
     assert_output ""
 }
 
+@test "every message is logged with the tag ozo-mariadb-backup, which journalctl -t can find (1.0.x tag had spaces)" {
+    export STUB_DATABASES=alpha
+    run_script
+    assert_success
+    [[ -s "${STUB_DIR}/logger.tags" ]]
+    run sort -u "${STUB_DIR}/logger.tags"
+    assert_output "ozo-mariadb-backup"
+}
+
 @test "the start and finish messages are logged" {
     export STUB_DATABASES=alpha
     run_script

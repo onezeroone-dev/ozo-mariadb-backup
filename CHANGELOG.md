@@ -31,6 +31,10 @@ The changes:
   an existing file 0600 on upgrade; the script logs a warning if the file is
   readable by other users and refuses to read it if others can write to it or
   it isn't owned by root.
+- **Behaviour change:** the system log tag is now `ozo-mariadb-backup`, so
+  `journalctl -t ozo-mariadb-backup` finds the messages. The old tag,
+  `OZO MariaDB Backup`, contained spaces, which `journalctl -t` can't match;
+  change any monitoring that searches for it.
 - The password is written to a private temporary option file and passed with
   `--defaults-file`, instead of on the `mysql`/`mysqldump` command line, where
   any local user could see it.
