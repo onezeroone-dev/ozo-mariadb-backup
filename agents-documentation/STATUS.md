@@ -36,7 +36,7 @@ None. Release waits on the human (steps 1 and 2).
 
 ## Next steps
 
-1. **The human:** the open questions below.
+1. **Decided (D10, 2026-12-07):** DeBrA's two additions stay.
 2. **Release:** run `merge-release` (2.0.0), then build on both RPMBuild
    hosts with `bash ozo-rpmbuild.sh` (first real signing run: watch it).
    Release notes: CHANGELOG's security paragraph and the
@@ -54,12 +54,6 @@ None. Release waits on the human (steps 1 and 2).
 
 ## Open questions
 
-- DeBrA added two things the human didn't ask for (recorded under D6 and
-  D7): the `MARIADB_DUMP_SOCKET_USER` setting (a least-privilege socket
-  account on MariaDB 11.6+ and MySQL; default `root`), and a guard that
-  skips the 0700 chmod, with a warning, when the dump directory has the
-  sticky bit or holds files other than dumps (so a mistaken
-  `MARIADB_DUMP_DIR=/srv` is never chmod'ed). Keep both?
 - Deferred, each visible to operators: drop `--flush-logs` (S2); portable
   `--system=users` accounts file (S6); `--lock-tables` fallback (S5); a
   systemd timer; a restore test for the `mysql` system database (needs a

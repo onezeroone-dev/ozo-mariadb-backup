@@ -187,3 +187,16 @@ supersedes the old one, and note that in the old entry.
   working, so operators aren't alarmed.
 - **Revisit if:** Never expected for this release; later releases go back to
   the patch and minor rules.
+
+## D10: Keep DeBrA's two additions (2026-12-07)
+
+- **Decision (the human, 2026-12-07):** keep `MARIADB_DUMP_SOCKET_USER`
+  (D6) and the guard that skips the 0700 chmod of a dump directory that
+  looks shared (D7). In the human's words: "great additions; I appreciate
+  the ingenuity."
+- **Alternatives:** drop the setting (socket mode as database root only);
+  make the chmod unconditional.
+- **Why:** a dedicated socket account only works on MariaDB 11.6+ and
+  MySQL; a mistaken `MARIADB_DUMP_DIR=/srv` must never be chmod'ed.
+- **Revisit if:** EL ships MariaDB 11.6+, so the README can recommend the
+  least-privilege account by default.
