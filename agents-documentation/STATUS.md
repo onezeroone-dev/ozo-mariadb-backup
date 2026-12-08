@@ -2,7 +2,7 @@
 
 Last handoff: 2026-12-07
 
-Version **2.0.0** is finished on `development`, not merged or released. It
+Version **2.0.0** was released on 2026-12-07 ([v2.0.0](https://github.com/onezeroone-dev/ozo-mariadb-backup/releases/tag/v2.0.0); PR #5, 049796b). It
 was prepared as 1.1.0; the human renumbered it 2.0.0 on 2026-12-07 (D9).
 Existing configurations keep working.
 
@@ -32,19 +32,16 @@ on both VMs. Package lifecycle rerun after the renumbering: 19/19.
 
 ## Blocker
 
-None. Release waits on the human (steps 1 and 2).
+None. The RPM build waits on the human (steps 1 and 2).
 
 ## Next steps
 
 1. **Decided (D10, 2026-12-07):** DeBrA's two additions stay.
-2. **Release:** run `merge-release` (2.0.0), then build on both RPMBuild
-   hosts with `bash ozo-rpmbuild.sh` (first real signing run: watch it).
-   Release notes: CHANGELOG's security paragraph and the
-   `GRANT TRIGGER, EVENT` step for existing accounts.
-3. **Right after the release, publish the advisory** the human approved
-   (2026-12-07): draft GHSA-qcr8-8333-cvhp (affected < 2.0.0, patched
-   2.0.0), from the repo's Security tab or with
-   `gh api -X PATCH repos/onezeroone-dev/ozo-mariadb-backup/security-advisories/GHSA-qcr8-8333-cvhp -f state=published`.
+2. **Build the RPMs:** download and extract the v2.0.0 release tarball on
+   each RPMBuild host (EL9 and EL10) and run `bash ozo-rpmbuild.sh` (first real
+   run of the rewritten script and its signing path: watch the first one).
+   Copy the spec to `~/Git/Orchestrator/ozo-rpmbuild/SPECS/`.
+- Advisory GHSA-qcr8-8333-cvhp published 2026-12-07 with the release.
 
 ## Done but unverified
 
