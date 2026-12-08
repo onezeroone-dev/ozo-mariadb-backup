@@ -44,7 +44,8 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` pending · `[-]` dropped
   release. Asked for by the human 2026-12-04. Details: KNOWLEDGE.md and plan
   section 2.
 - [x] **M6: The human's 2026-12-07 decisions** (done 2026-12-07: log tag D5, socket auth default D6, dump directory 0700 D7, flock D8, renumbered 2.0.0 D9; Contesta Green and sound)
-- [ ] **M7: Release 2.0.0 and publish GHSA-qcr8-8333-cvhp** (STATUS steps 2-3)
+- [x] **M7: Release 2.0.0** (done 2026-12-07: [v2.0.0](https://github.com/onezeroone-dev/ozo-mariadb-backup/releases/tag/v2.0.0); RPMs built and published by the human)
+- [~] **M8: Release 2.0.1** (doc-directory modes, D11; Contesta Green 2026-12-07; `merge-release`, then the human builds and publishes)
 
 ## Plan variants
 

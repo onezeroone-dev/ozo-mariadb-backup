@@ -200,3 +200,19 @@ supersedes the old one, and note that in the old entry.
   MySQL; a mistaken `MARIADB_DUMP_DIR=/srv` must never be chmod'ed.
 - **Revisit if:** EL ships MariaDB 11.6+, so the README can recommend the
   least-privilege account by default.
+
+## D11: %defattr 0755 and lint the built RPM; release as 2.0.1 (2026-12-07)
+
+- **Decision (the human, 2026-12-07):** add `%defattr(-,root,root,0755)` as
+  the first line of `%files` (the team standard in
+  `claude/knowledge/linux-pitfalls.md`), lint the built RPM as well as the
+  spec in `ozo-rpmbuild.sh`, and release as 2.0.1.
+- **Alternatives:** remove the build hosts' default ACL (rejected: the
+  human keeps it so the `rpmbuild` group shares the tree); leave it as a
+  later hardening (rejected once the published RPM was shown to have 0775
+  directories).
+- **Why:** a package's modes shouldn't depend on the host that built it,
+  and linting only the spec can't see directory modes.
+- **Revisit if:** the package ever needs a group-writable directory (give
+  it an explicit `%attr`).
+

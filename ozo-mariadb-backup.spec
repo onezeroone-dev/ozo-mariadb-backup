@@ -1,5 +1,5 @@
 Name:      ozo-mariadb-backup
-Version:   2.0.0
+Version:   2.0.1
 Release:   1%{?dist}
 Summary:   Creates a dump of all MariaDB databases and performs history maintenance
 BuildArch: noarch
@@ -46,6 +46,8 @@ if [ -f %{_sysconfdir}/ozo-mariadb-backup.conf ]; then
 fi
 
 %files
+# Set default attributes so the doc and licence directories are 0755; a default ACL on the build tree would otherwise make them 0775
+%defattr(-,root,root,0755)
 %license LICENSE
 %doc README.md CHANGELOG.md
 %attr(0600,root,root) %config(noreplace) %{_sysconfdir}/ozo-mariadb-backup.conf
@@ -53,6 +55,9 @@ fi
 %attr(0755,root,root) %{_sbindir}/ozo-mariadb-backup.sh
 
 %changelog
+* Mon Dec 07 2026 One Zero One RPM Manager <repositories@onezeroone.dev> - 2.0.1-1
+- Package: set the documentation and licence directories to mode 0755, even
+  when the build tree has a default ACL (rpmlint non-standard-dir-perm).
 * Mon Dec 07 2026 One Zero One RPM Manager <repositories@onezeroone.dev> - 2.0.0-1
 - Security: configuration installed 0600 and kept on upgrade (%%config(noreplace))
 - Security: password passed in a private option file, not on the command line

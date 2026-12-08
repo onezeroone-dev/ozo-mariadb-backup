@@ -36,24 +36,24 @@ None. The RPM build waits on the human (steps 1 and 2).
 
 ## Next steps
 
-0. **Packaging defect in the published 2.0.0 RPM (found 2026-12-07):**
-   `/usr/share/doc/ozo-mariadb-backup` and `/usr/share/licenses/ozo-mariadb-backup` are packaged
-   0775 (`rpm -qlvp` on the published EL10 RPM). Cause: the build host's
-   deliberate default ACL on `/srv/rpmbuild`, and the spec has no
-   `%defattr`. rpmlint didn't catch it because `ozo-rpmbuild.sh` lints only
-   the spec, not the built RPM. Fix as ozo-rdiff-backup 2.0.1 (D9): add
-   `%defattr(-,root,root,0755)` as the first line of `%files` (the team
-   standard, `claude/knowledge/linux-pitfalls.md`), lint the built RPM too,
-   add the default-ACL regression test, release 2.0.1. Awaiting the human's
-   go-ahead. The human builds by pulling `main` and running
-   `./ozo-rpmbuild.sh`.
-
+0. **Release 2.0.1** with `merge-release` (the human approved the fix and
+   the version on 2026-12-07; drafts go to the human first). Then the human
+   pulls `main` on both RPMBuild VMs, runs `./ozo-rpmbuild.sh`, and
+   publishes; the human also refreshes `ozo-rpmbuild/SPECS/ozo-mariadb-backup.spec`.
+   **2.0.1 (2026-12-07, D11):** the published 2.0.0 RPM had 0775
+   `/usr/share/doc/ozo-mariadb-backup` and `/usr/share/licenses/ozo-mariadb-backup`, caused by the build
+   hosts' deliberate default ACL on `/srv/rpmbuild`. Fixed with
+   `%defattr(-,root,root,0755)`; `ozo-rpmbuild.sh` now also lints the built
+   RPM (filters in `ozo-mariadb-backup.rpmlintrc`, each deliberate); the package test
+   applies a default ACL as a regression test. **Contesta 2026-12-07: Green
+   and sound**: unit 94/94 on ozo-lab-alma10 and ozo-lab-debian13,
+   package test 23/23 on EL10 and EL9 (new runner `tests/package/run-package-test.sh`); the tests fail on 2.0.0 and on 2.0.1 without `%defattr`;
+   the built-RPM lint stops the build before signing.
+   Follow-ups from Contesta's run:
+   - `tests/unit/lint.bats:17-20`: add `tests/package/run-package-test.sh` to the shellcheck list (it passes shellcheck `-x` by hand, but the suite doesn't guard it). Linny.
+   - Optional: build the new RPM in an EL9 container too (`run-package-test.sh:47` builds on EL10 only), and keep an unfiltered rpmlint check with its own allow-list, as ozo-znap-and-zhip and ozo-virt-install do. Linny.
 1. **Decided (D10, 2026-12-07):** DeBrA's two additions stay.
-2. **Build the RPMs:** download and extract the v2.0.0 release tarball on
-   each RPMBuild host (EL9 and EL10) and run `bash ozo-rpmbuild.sh` (first real
-   run of the rewritten script and its signing path: watch the first one).
-   Copy the spec to `~/Git/Orchestrator/ozo-rpmbuild/SPECS/`.
-- Advisory GHSA-qcr8-8333-cvhp published 2026-12-07 with the release.
+2. **Done 2026-12-07:** the human built the 2.0.0 RPMs on both RPMBuild VMs (pull `main`, `./ozo-rpmbuild.sh`; not from a release tarball) and published them.
 
 ## Done but unverified
 

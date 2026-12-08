@@ -2,7 +2,9 @@
 # rpm-lifecycle.sh OLD_RPM NEW_RPM: install, upgrade and remove test for the
 # package (PaulBlart MB-2). Run only when asked, as root, on a disposable
 # Enterprise Linux test VM where ozo-mariadb-backup isn't installed:
-#   bash tests/package/rpm-lifecycle.sh ozo-mariadb-backup-1.0.2-1.el10.noarch.rpm ozo-mariadb-backup-2.0.0-1.el10.noarch.rpm
+#   bash tests/package/rpm-lifecycle.sh ozo-mariadb-backup-1.0.2-1.el10.noarch.rpm ozo-mariadb-backup-2.0.1-1.el10.noarch.rpm
+# run-package-test.sh builds both RPMs (NEW_RPM in a build tree with a
+# group-writable default ACL) and runs this in EL10 and EL9 containers.
 # Checks:
 #   1. upgrade with an edited config: the edit is kept, the mode becomes 0600,
 #      the new default arrives as .rpmnew;
@@ -10,6 +12,9 @@
 #   3. removal saves an edited config as .rpmsave (still 0600) and removes
 #      the cron file;
 #   4. a fresh install has a 0600 config, verifies cleanly, and removes cleanly.
+# After the upgrade and the fresh install it also checks that the doc and
+# licence directories are 0755 root:root (2.0.0 packaged them 0775 when built
+# in a tree with a default ACL).
 # Exit status: 0 if every check passes, 1 otherwise. Leaves the package removed.
 set -euo pipefail
 
@@ -37,6 +42,9 @@ check() {
 }
 
 mode_is() { [[ "$(stat -c %a "$1")" == "$2" ]]; }
+mode_owner_is() { [[ "$(stat -c '%a:%U:%G' "$1")" == "$2" ]]; }
+docdir=/usr/share/doc/ozo-mariadb-backup
+licensedir=/usr/share/licenses/ozo-mariadb-backup
 
 clean() {
     dnf -q -y remove ozo-mariadb-backup > /dev/null 2>&1 || true
@@ -63,6 +71,8 @@ check "the .rpmnew is 0600" mode_is "${conf}.rpmnew" 600
 check "the script is 0755" mode_is /usr/sbin/ozo-mariadb-backup.sh 755
 check "the cron file is unchanged" grep -qx '00 04  \*  \*  \*  root /usr/sbin/ozo-mariadb-backup.sh' /etc/cron.d/ozo-mariadb-backup
 check "the licence is installed" test -f /usr/share/licenses/ozo-mariadb-backup/LICENSE
+check "the documentation directory is 0755 root:root" mode_owner_is "${docdir}" 755:root:root
+check "the licence directory is 0755 root:root" mode_owner_is "${licensedir}" 755:root:root
 
 echo "## 3. removal with an edited config"
 dnf -q -y remove ozo-mariadb-backup > /dev/null
@@ -84,6 +94,8 @@ echo "## 4. fresh install and removal"
 dnf -q -y install "${new}" > /dev/null
 check "the config is 0600" mode_is "${conf}" 600
 check "rpm -V reports nothing" test -z "$(rpm -V ozo-mariadb-backup)"
+check "the documentation directory is 0755 root:root" mode_owner_is "${docdir}" 755:root:root
+check "the licence directory is 0755 root:root" mode_owner_is "${licensedir}" 755:root:root
 dnf -q -y remove ozo-mariadb-backup > /dev/null
 check "the config is removed" test ! -e "${conf}"
 check "nothing of the package is left in /etc/cron.d" test ! -e /etc/cron.d/ozo-mariadb-backup

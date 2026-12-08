@@ -2,6 +2,7 @@
 
 |Date|Version|Comment|
 |----|-------|-------|
+|2026-Dec-07|2.0.1|Package only: the documentation and licence directories (`/usr/share/doc/ozo-mariadb-backup`, `/usr/share/licenses/ozo-mariadb-backup`) are now always mode 0755. A 2.0.0 RPM built where the build tree had a default ACL (access control list) gave them mode 0775 instead. The script's behaviour and its configuration are unchanged.|
 |2026-Dec-07|2.0.0|Security and reliability release; see "Version 2.0.0" below.|
 |2026-Aug-01|1.0.2|Minor bugfix.|
 |2025-Aug-03|1.0.1|Minor docstring update.|

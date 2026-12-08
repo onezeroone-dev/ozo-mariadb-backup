@@ -1,6 +1,6 @@
 #!/bin/bash
 # Script Name: ozo-mariadb-backup.sh
-# Version    : 2.0.0
+# Version    : 2.0.1
 # Description: Creates a dump of all MariaDB databases and performs history maintenance.
 # Usage      : /usr/sbin/ozo-mariadb-backup.sh
 # Author     : Andy Lievertz <alievertz@onezeroone.dev>
