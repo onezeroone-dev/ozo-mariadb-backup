@@ -36,9 +36,7 @@ None. The RPM build waits on the human (steps 1 and 2).
 
 ## Next steps
 
-0. **2.0.1 released 2026-12-07** ([v2.0.1](https://github.com/onezeroone-dev/ozo-mariadb-backup/releases/tag/v2.0.1), PR #6). Next, the human
-   pulls `main` on both RPMBuild VMs, runs `./ozo-rpmbuild.sh`, and
-   publishes; the human also refreshes `ozo-rpmbuild/SPECS/ozo-mariadb-backup.spec`.
+0. **2.0.1 released 2026-12-07** ([v2.0.1](https://github.com/onezeroone-dev/ozo-mariadb-backup/releases/tag/v2.0.1), PR #6). Built and published by the human on 2026-12-07; the 2.0.0 RPMs were removed from the public server as superseded. The human builds by pulling `main` and running `./ozo-rpmbuild.sh`.
    **2.0.1 (2026-12-07, D11):** the published 2.0.0 RPM had 0775
    `/usr/share/doc/ozo-mariadb-backup` and `/usr/share/licenses/ozo-mariadb-backup`, caused by the build
    hosts' deliberate default ACL on `/srv/rpmbuild`. Fixed with
@@ -51,6 +49,13 @@ None. The RPM build waits on the human (steps 1 and 2).
    Follow-ups from Contesta's run:
    - `tests/unit/lint.bats:17-20`: add `tests/package/run-package-test.sh` to the shellcheck list (it passes shellcheck `-x` by hand, but the suite doesn't guard it). Linny.
    - Optional: build the new RPM in an EL9 container too (`run-package-test.sh:47` builds on EL10 only), and keep an unfiltered rpmlint check with its own allow-list, as ozo-znap-and-zhip and ozo-virt-install do. Linny.
+0b. **Next pass (the human, 2026-12-07; not urgent):** the RPM build warns
+   that `GPL-2.0-only` is not a valid licence. **Hypothesis**, not checked:
+   it's EL9's rpmlint 1.x, whose licence list predates SPDX identifiers
+   (EL10's rpmlint 2.x and Fedora use SPDX). Find which host warns and the
+   exact message, then either filter it in `ozo-mariadb-backup.rpmlintrc` for 1.x only or
+   use the identifier each release expects; keep the licence itself
+   GPL-2.0-only. Linny, with Lawra on the wording.
 1. **Decided (D10, 2026-12-07):** DeBrA's two additions stay.
 2. **Done 2026-12-07:** the human built the 2.0.0 RPMs on both RPMBuild VMs (pull `main`, `./ozo-rpmbuild.sh`; not from a release tarball) and published them.
 
