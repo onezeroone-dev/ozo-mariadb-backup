@@ -50,10 +50,10 @@ None. The RPM build waits on the human (steps 1 and 2).
    - `tests/unit/lint.bats:17-20`: add `tests/package/run-package-test.sh` to the shellcheck list (it passes shellcheck `-x` by hand, but the suite doesn't guard it). Linny.
    - Optional: build the new RPM in an EL9 container too (`run-package-test.sh:47` builds on EL10 only), and keep an unfiltered rpmlint check with its own allow-list, as ozo-znap-and-zhip and ozo-virt-install do. Linny.
 0b. **Next pass (the human, 2026-12-07; not urgent):** the RPM build warns
-   that `GPL-2.0-only` is not a valid licence. **Hypothesis**, not checked:
-   it's EL9's rpmlint 1.x, whose licence list predates SPDX identifiers
-   (EL10's rpmlint 2.x and Fedora use SPDX). Find which host warns and the
-   exact message, then either filter it in `ozo-mariadb-backup.rpmlintrc` for 1.x only or
+   that `GPL-2.0-only` is not a valid licence. The human thinks both
+   hosts warn (to check), so it isn't only EL9's older rpmlint; the
+   licence list each rpmlint uses is a **Hypothesis**. Get the exact
+   message from each host, then either filter it in `ozo-mariadb-backup.rpmlintrc` for 1.x only or
    use the identifier each release expects; keep the licence itself
    GPL-2.0-only. Linny, with Lawra on the wording.
 1. **Decided (D10, 2026-12-07):** DeBrA's two additions stay.
