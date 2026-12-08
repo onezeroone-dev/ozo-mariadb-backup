@@ -2,7 +2,7 @@
 
 Last handoff: 2026-12-07
 
-Version **2.0.0** is finished on `development`, not merged or released. It
+Version **2.0.0** was released on 2026-12-07 ([v2.0.0](https://github.com/onezeroone-dev/ozo-mariadb-backup/releases/tag/v2.0.0); PR #5, 049796b). It
 was prepared as 1.1.0; the human renumbered it 2.0.0 on 2026-12-07 (D9).
 Existing configurations keep working.
 
@@ -32,19 +32,28 @@ on both VMs. Package lifecycle rerun after the renumbering: 19/19.
 
 ## Blocker
 
-None. Release waits on the human (steps 1 and 2).
+None. The RPM build waits on the human (steps 1 and 2).
 
 ## Next steps
 
+0. **Release 2.0.1** with `merge-release` (the human approved the fix and
+   the version on 2026-12-07; drafts go to the human first). Then the human
+   pulls `main` on both RPMBuild VMs, runs `./ozo-rpmbuild.sh`, and
+   publishes; the human also refreshes `ozo-rpmbuild/SPECS/ozo-mariadb-backup.spec`.
+   **2.0.1 (2026-12-07, D11):** the published 2.0.0 RPM had 0775
+   `/usr/share/doc/ozo-mariadb-backup` and `/usr/share/licenses/ozo-mariadb-backup`, caused by the build
+   hosts' deliberate default ACL on `/srv/rpmbuild`. Fixed with
+   `%defattr(-,root,root,0755)`; `ozo-rpmbuild.sh` now also lints the built
+   RPM (filters in `ozo-mariadb-backup.rpmlintrc`, each deliberate); the package test
+   applies a default ACL as a regression test. **Contesta 2026-12-07: Green
+   and sound**: unit 94/94 on ozo-lab-alma10 and ozo-lab-debian13,
+   package test 23/23 on EL10 and EL9 (new runner `tests/package/run-package-test.sh`); the tests fail on 2.0.0 and on 2.0.1 without `%defattr`;
+   the built-RPM lint stops the build before signing.
+   Follow-ups from Contesta's run:
+   - `tests/unit/lint.bats:17-20`: add `tests/package/run-package-test.sh` to the shellcheck list (it passes shellcheck `-x` by hand, but the suite doesn't guard it). Linny.
+   - Optional: build the new RPM in an EL9 container too (`run-package-test.sh:47` builds on EL10 only), and keep an unfiltered rpmlint check with its own allow-list, as ozo-znap-and-zhip and ozo-virt-install do. Linny.
 1. **Decided (D10, 2026-12-07):** DeBrA's two additions stay.
-2. **Release:** run `merge-release` (2.0.0), then build on both RPMBuild
-   hosts with `bash ozo-rpmbuild.sh` (first real signing run: watch it).
-   Release notes: CHANGELOG's security paragraph and the
-   `GRANT TRIGGER, EVENT` step for existing accounts.
-3. **Right after the release, publish the advisory** the human approved
-   (2026-12-07): draft GHSA-qcr8-8333-cvhp (affected < 2.0.0, patched
-   2.0.0), from the repo's Security tab or with
-   `gh api -X PATCH repos/onezeroone-dev/ozo-mariadb-backup/security-advisories/GHSA-qcr8-8333-cvhp -f state=published`.
+2. **Done 2026-12-07:** the human built the 2.0.0 RPMs on both RPMBuild VMs (pull `main`, `./ozo-rpmbuild.sh`; not from a release tarball) and published them.
 
 ## Done but unverified
 

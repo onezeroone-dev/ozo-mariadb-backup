@@ -233,7 +233,14 @@ Test 17 (cross-version restore) restores dumps made on another MariaDB server ve
 sh tests/integration/cross-version.sh SOURCE_HOST TARGET_HOST
 ```
 
-The package test installs, upgrades and removes the RPM, as `root`, on a disposable Enterprise Linux machine where `ozo-mariadb-backup` isn't installed:
+The package test installs, upgrades and removes the RPM. To run it in one step in throwaway AlmaLinux 10 and 9 containers, use `tests/package/run-package-test.sh` on an Enterprise Linux machine with `git`, `rpm-build`, `rpmlint`, `setfacl` (from the `acl` package) and `podman`. It builds the older release (`v1.0.2` by default) and this tree's RPM, both unsigned. It builds this tree's RPM in a scratch tree with a group-writable default ACL (access control list), as the build hosts have, so the test also checks that the documentation and licence directories come out mode 0755. If the machine has no git clone, set `OZO_MB_OLD_SOURCE` to an archive of the older release, made as shown below:
+
+```bash
+bash tests/package/run-package-test.sh
+OZO_MB_OLD_SOURCE=/path/to/old.tar.gz bash tests/package/run-package-test.sh
+```
+
+To run the test itself, as `root`, on a disposable Enterprise Linux machine where `ozo-mariadb-backup` isn't installed:
 
 ```bash
 bash tests/package/rpm-lifecycle.sh OLD.rpm NEW.rpm

@@ -2,6 +2,20 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-07 (2.0.1: doc-directory modes)
+
+Agents: the consultant (coordination, handoff), Linny (fix, built-RPM lint, regression test), Commela (wording), Contesta (official run and audit).
+
+- The published 2.0.0 RPM had 0775 doc and licence directories (default ACL on the build hosts' `/srv/rpmbuild`); rpmlint missed it because only the spec was linted. Fixed as ozo-rdiff-backup 2.0.1 did (D11); version 2.0.1.
+- Contesta: Green and sound (unit 94/94; package test 23/23 on EL10 and EL9 (new runner `tests/package/run-package-test.sh`)).
+
+## 2026-12-07 (release 2.0.0)
+
+Agents: the consultant (merge-release).
+
+- Squash-merged PR #5 into `main` (049796b) and released [v2.0.0](https://github.com/onezeroone-dev/ozo-mariadb-backup/releases/tag/v2.0.0), approved by the human. Published advisory GHSA-qcr8-8333-cvhp (< 2.0.0, patched 2.0.0). `development` rebuilt from the new `main`.
+- Next: build the RPMs on both RPMBuild hosts (STATUS).
+
 ## 2026-12-07, later (the human's answers to the open questions; consultant's handoff)
 
 Agents: the consultant (coordination, commits, package reruns), DeBrA (D6-D8, restore-test confirmations, missing test), Commela (docs pass, 2.0.0 renumbering), Contesta (audit and official run).

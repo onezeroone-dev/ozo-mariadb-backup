@@ -1,0 +1,10 @@
+# rpmlint filters for ozo-mariadb-backup, used by ozo-rpmbuild.sh (rpmlint --file, which rpmlint 1.x on EL9 and 2.x on EL10 both accept).
+# Each filter is a deliberate choice, not a silenced mistake.
+
+# The configuration file is readable only by root on purpose: it holds the
+# database password (0600; versions before 2.0.0 installed it world-readable).
+addFilter("non-readable /etc/ozo-mariadb-backup.conf 600")
+
+# rpmlint 1.x (EL9) wants "Requires: cron", which nothing on EL provides; the
+# spec requires cronie and crontabs instead (what rpmlint 2.x on EL10 asks for).
+addFilter("missing-dependency-to-cron for cron script /etc/cron.d/ozo-mariadb-backup")

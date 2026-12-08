@@ -30,9 +30,19 @@ case "$1" in
     *) echo "stub rpm: unexpected $*" >&2; exit 1 ;;
 esac
 STUB
+    # The stub rpmlint exits STUB_RPMLINT_RC, or STUB_RPMLINT_RPM_RC for a built
+    # .rpm; its --help mentions --ignore-unused-rpmlintrc (as rpmlint 2.x does)
+    # when STUB_RPMLINT_V2=1
     cat > "${bin}/rpmlint" <<'STUB'
 #!/bin/bash
 printf 'rpmlint %s\n' "$*" >> "${CALLS}"
+if [[ "${1:-}" == "--help" ]]; then
+    [[ "${STUB_RPMLINT_V2:-0}" == "1" ]] && echo "  --ignore-unused-rpmlintrc"
+    exit 0
+fi
+if [[ "${*: -1}" == *.rpm ]]; then
+    exit "${STUB_RPMLINT_RPM_RC:-${STUB_RPMLINT_RC:-0}}"
+fi
 exit "${STUB_RPMLINT_RC:-0}"
 STUB
     cat > "${bin}/rpmbuild" <<'STUB'
@@ -59,7 +69,7 @@ STUB
     # A release tree: the files the build needs, and no .git
     RELEASE="${BATS_TEST_TMPDIR}/${NAME}-release"
     mkdir -p "${RELEASE}"
-    cp "${ROOT}"/{ozo-rpmbuild.sh,ozo-mariadb-backup.spec,LICENSE,README.md,CHANGELOG.md,ozo-mariadb-backup,ozo-mariadb-backup.conf,ozo-mariadb-backup.sh} "${RELEASE}/"
+    cp "${ROOT}"/{ozo-rpmbuild.sh,ozo-mariadb-backup.spec,ozo-mariadb-backup.rpmlintrc,LICENSE,README.md,CHANGELOG.md,ozo-mariadb-backup,ozo-mariadb-backup.conf,ozo-mariadb-backup.sh} "${RELEASE}/"
     export OZO_RPMBUILD_TOPDIR="${BATS_TEST_TMPDIR}/rpmbuild"
     export TMPDIR="${BATS_TEST_TMPDIR}/tmp"
     mkdir -p "${TMPDIR}"
@@ -88,14 +98,39 @@ rpm_path() {
     cmp "${ROOT}/${NAME}.spec" "${OZO_RPMBUILD_TOPDIR}/SPECS/${NAME}.spec"
 }
 
-@test "lints, builds the source and binary RPMs in the tree it filled, then signs" {
+@test "lints, builds the source and binary RPMs in the tree it filled, lints the RPM, then signs" {
     run bash "${RELEASE}/ozo-rpmbuild.sh"
     assert_success
     run build_calls
     assert_line --index 0 "rpmlint ${OZO_RPMBUILD_TOPDIR}/SPECS/${NAME}.spec"
     assert_line --index 1 "rpmbuild --define _topdir ${OZO_RPMBUILD_TOPDIR} -bs ${OZO_RPMBUILD_TOPDIR}/SPECS/${NAME}.spec"
     assert_line --index 2 "rpmbuild --define _topdir ${OZO_RPMBUILD_TOPDIR} -bb ${OZO_RPMBUILD_TOPDIR}/SPECS/${NAME}.spec"
-    assert_line "rpm --addsign $(rpm_path .el10)"
+    assert_line --index 3 "rpmlint --file ${RELEASE}/${NAME}.rpmlintrc $(rpm_path .el10)"
+    assert_line --index 4 "rpm --addsign $(rpm_path .el10)"
+}
+
+@test "rpmlint 2.x is told not to report filters it doesn't use" {
+    export STUB_RPMLINT_V2=1
+    run bash "${RELEASE}/ozo-rpmbuild.sh"
+    assert_success
+    grep -qxF "rpmlint --file ${RELEASE}/${NAME}.rpmlintrc --ignore-unused-rpmlintrc $(rpm_path .el10)" "${CALLS}"
+}
+
+@test "an rpmlint error on the built RPM stops the build before signing" {
+    export STUB_RPMLINT_RPM_RC=64
+    run bash "${RELEASE}/ozo-rpmbuild.sh"
+    assert_failure
+    run grep -c -- '--addsign' "${CALLS}"
+    assert_output "0"
+}
+
+@test "a missing rpmlintrc stops the build before rpmbuild" {
+    rm "${RELEASE}/${NAME}.rpmlintrc"
+    run bash "${RELEASE}/ozo-rpmbuild.sh"
+    assert_failure
+    assert_output --partial "Missing ${RELEASE}/${NAME}.rpmlintrc"
+    run grep -c '^rpmbuild' "${CALLS}"
+    assert_output "0"
 }
 
 @test "EL9: signs the .el9 RPM" {

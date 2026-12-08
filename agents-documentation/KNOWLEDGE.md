@@ -12,12 +12,12 @@ otherwise. The 1.0.2 findings and their status are in
 - Shared Linux pitfalls (journald tags with spaces, libvirt after install, SSH `restrict` and host keys): `~/Git/Orchestrator/claude/knowledge/linux-pitfalls.md`.
 
 - **Unit tests** (no database; stubs on a private PATH):
-  `bats tests/unit` (91 tests: 77 behaviour tests with stubs, 4 static
-  checks including `shellcheck` and a version-agreement check, and 10
-  `ozo-rpmbuild.sh` tests in `rpmbuild.bats`; was 73 before 2026-12-07's
-  D6-D8 tests). The stubs' PATH now needs `flock` too, and `run_script`
+  `bats tests/unit` (94 tests since 2.0.1: 77 behaviour tests with stubs, 4
+  static checks including `shellcheck` and a version-agreement check, and 13
+  `ozo-rpmbuild.sh` tests in `rpmbuild.bats`, 3 of them new in 2.0.1 for the
+  built-RPM lint; 91 in 2.0.0, and 73 before 2026-12-07's D6-D8 tests). The stubs' PATH now needs `flock` too, and `run_script`
   points the lock at `$BATS_TEST_TMPDIR` with `OZO_MARIADB_BACKUP_LOCKFILE`.
-  **Verified** 2026-12-07 (DeBrA): 90/90 as root on `ozo-lab-alma10` and
+  **Verified** 2026-12-07 (Contesta, 2.0.1): 94/94 on both VMs; earlier (DeBrA): 90/90 as root on `ozo-lab-alma10` and
   `ozo-lab-debian13`; with the pre-D6 script (`git show HEAD:...`,
   `OZO_TEST_SCRIPT`) 15 of the new or changed D6-D8 tests fail; the
   compatibility guards (1.0.x config keeps password; explicit password;
@@ -77,6 +77,27 @@ otherwise. The 1.0.2 findings and their status are in
   OLD.rpm NEW.rpm`. Installs, upgrades and removes; leaves the package
   removed. **Verified**: 19/19 on Alma 10, 1.0.2 → 1.1.0, now 2.0.0 (2026-12-06,
   OLD.rpm built with `build-old-rpm.sh`).
+- **Package test, one step (2.0.1):** `bash tests/package/run-package-test.sh
+  [IMAGE...]` on an EL machine with git, rpm-build, rpmlint, `setfacl` (the
+  `acl` package) and podman. Builds OLD.rpm with `build-old-rpm.sh`
+  (`OZO_MB_OLD_SOURCE`, default `v1.0.2`; on the lab VM, which has no
+  `.git`, pass the `git archive` .tar.gz described below), builds NEW.rpm
+  with `ozo-rpmbuild.sh` (unsigned) in a tree with a group-writable default
+  ACL (`setfacl -d -m u::rwx,g::rwx,o::rx`, like the build hosts'
+  `/srv/rpmbuild`), and runs `rpm-lifecycle.sh` in `almalinux:10` and
+  `almalinux:9` containers. That is the regression test for 2.0.0's 0775 doc
+  and licence directories (see `claude/knowledge/linux-pitfalls.md`):
+  `rpm-lifecycle.sh` checks both are 755:root:root after the upgrade and the
+  fresh install. Exit 0, 1 if a check fails, or the build's status (rpmlint
+  64). **Verified** by Linny on ozo-lab-alma10, 2026-12-07: 23/23 on EL10
+  and EL9; the 2.0.0 tree (HEAD spec and build script) fails the 4 mode
+  checks in each image (rc=1); this tree with the 2.0.0 spec stops at
+  `ozo-rpmbuild.sh`'s rpmlint (`non-standard-dir-perm ... 775`, rc=64).
+- **`ozo-rpmbuild.sh` lints the built RPM (2.0.1)** with
+  `ozo-mariadb-backup.rpmlintrc`: it filters the deliberate 0600 config
+  (`non-readable`, it holds the password) and rpmlint 1.x's
+  `missing-dependency-to-cron` on EL9. **Verified** 2026-12-07: 0 errors with
+  rpmlint 2.8.0 (EL10) and 1.11 (EL9 container).
 - **Getting OLD.rpm:** `bash tests/package/build-old-rpm.sh REF|ARCHIVE
   OUTDIR` builds an older release unsigned from its own commit and spec, in
   a private scratch `_topdir`. In a clone, pass the tag or commit (`v1.0.2`;
